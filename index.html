@@ -197,7 +197,8 @@ const esc = (v) => String(v == null ? '' : v).replace(/[&<>"']/g, c => ({'&':'&a
 // This page is hosted on GitHub Pages and talks to the Apps Script web app in the background.
 // The personal code from the link (…?k=CODE) goes with every call; the script works out who you are from it.
 const CRM_API_URL = 'https://script.google.com/macros/s/AKfycbwrxWC2a6MH4ABD-q9KEd4M_dYIYOB2AybdEUfKYyXpc_uz33PkNJ-d3UttEInyvcV91A/exec';
-const LINK_KEY = Promise.resolve(new URLSearchParams(location.search).get('k') || '');
+// keep only code characters, so a stray space, * or punctuation picked up when copying the link doesn't break it
+const LINK_KEY = Promise.resolve((new URLSearchParams(location.search).get('k') || '').replace(/[^A-Za-z0-9_-]/g, ''));
 function call(fn, ...args) {
   return LINK_KEY.then(k => fetch(CRM_API_URL, {
     method: 'POST', credentials: 'omit', redirect: 'follow',
