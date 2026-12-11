@@ -1,0 +1,822 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="robots" content="noindex, nofollow">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Soil Spectra CRM</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+<style>
+:root{
+  --bg:#f5f3ec; --panel:#ffffff; --ink:#1d2a22; --muted:#66706a; --line:#e3e0d6; --soft:#eeebe2;
+  --brand:#1f4d36; --brand-ink:#ffffff; --accent:#c9822b;
+  --good:#dcefe2; --good-ink:#1d6b3c; --warn:#fbefd3; --warn-ink:#8a5a0b; --bad:#f9dcd8; --bad-ink:#a32a1d;
+  --blue:#e1ecf7; --blue-ink:#1d4f80; --purple:#ece4f6; --purple-ink:#5b3a8a;
+  --shadow:0 1px 2px rgba(20,30,25,.06),0 4px 14px rgba(20,30,25,.06);
+  --r:12px;
+}
+@media (prefers-color-scheme: dark){
+  :root{--bg:#141a16;--panel:#1c241f;--ink:#e7ece8;--muted:#9aa59e;--line:#2c3630;--soft:#232d27;
+    --brand:#3f8a63;--accent:#e0a050;--good:#1f3a2a;--good-ink:#8fd6a8;--warn:#3a3020;--warn-ink:#f0c674;
+    --bad:#3d2422;--bad-ink:#f1a097;--blue:#1e2c3a;--blue-ink:#9cc4ec;--purple:#2c2438;--purple-ink:#c9b2ec;
+    --shadow:0 1px 2px rgba(0,0,0,.3)}
+}
+*{box-sizing:border-box}
+html,body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.45 "IBM Plex Sans",system-ui,-apple-system,"Segoe UI",sans-serif}
+button,input,select,textarea{font:inherit;color:inherit}
+a{color:inherit}
+.hidden{display:none!important}
+.pitch{border:1px dashed var(--line,#ddd);border-radius:10px;padding:10px}
+
+/* top bar */
+header{position:sticky;top:0;z-index:20;background:var(--brand);color:var(--brand-ink)}
+.bar{display:flex;align-items:center;gap:16px;padding:10px 20px;max-width:1400px;margin:0 auto}
+.logo{font-weight:700;letter-spacing:.2px;display:flex;align-items:center;gap:8px;white-space:nowrap}
+.logo .dot{width:10px;height:10px;border-radius:50%;background:var(--accent)}
+nav.tabs{display:flex;gap:4px}
+nav.tabs button{background:transparent;border:0;color:rgba(255,255,255,.75);padding:8px 14px;border-radius:8px;cursor:pointer;font-weight:500}
+nav.tabs button.on{background:rgba(255,255,255,.16);color:#fff}
+nav.tabs .count{display:inline-block;min-width:20px;padding:0 6px;margin-left:6px;border-radius:10px;background:var(--accent);color:#fff;font-size:12px}
+.bar .right{margin-left:auto;display:flex;align-items:center;gap:10px}
+.bar select{background:rgba(255,255,255,.14);border:1px solid rgba(255,255,255,.25);color:#fff;border-radius:8px;padding:6px 8px}
+.bar select option{color:#1d2a22}
+.iconbtn{background:rgba(255,255,255,.14);border:0;color:#fff;border-radius:8px;padding:6px 10px;cursor:pointer}
+.stamp{font-size:12px;opacity:.8;white-space:nowrap}
+
+main{max-width:1400px;margin:0 auto;padding:18px 20px 90px}
+h2{font-size:18px;margin:0 0 4px}
+.sub{color:var(--muted);font-size:13px}
+
+/* queue */
+.qhead{display:flex;flex-wrap:wrap;align-items:flex-end;justify-content:space-between;gap:12px;margin-bottom:14px}
+.pills{display:flex;gap:8px;flex-wrap:wrap}
+.pill{border:1px solid var(--line);background:var(--panel);border-radius:999px;padding:6px 12px;cursor:pointer;font-weight:500}
+.pill.on{background:var(--ink);color:var(--panel);border-color:var(--ink)}
+.pill b{margin-left:4px}
+.section-title{margin:20px 0 8px;font-weight:600;color:var(--muted);text-transform:uppercase;font-size:12px;letter-spacing:.6px}
+.cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(330px,1fr));gap:12px}
+.lead{background:var(--panel);border:1px solid var(--line);border-radius:var(--r);padding:14px;box-shadow:var(--shadow);display:flex;flex-direction:column;gap:8px}
+.lead .top{display:flex;justify-content:space-between;gap:8px}
+.lead .nm{font-weight:600;font-size:15px}
+.lead .org{color:var(--muted);font-size:13px}
+.lead .meta{display:flex;flex-wrap:wrap;gap:6px;align-items:center;font-size:12px;color:var(--muted)}
+.lead .reason{font-size:12.5px;font-weight:600}
+.asmbox{border-left:4px solid var(--accent)}
+.asmbox .row2{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:8px}
+.asmbox select,.asmbox input{padding:7px 9px;border:1px solid var(--line);border-radius:9px;background:var(--panel);font:inherit;color:inherit;max-width:100%}
+.badge.tag-over{background:var(--bad);color:var(--bad-ink)} .badge.tag-due{background:var(--warn);color:var(--warn-ink)} .badge.tag-ok{background:var(--good);color:var(--good-ink)}
+.r1{color:var(--bad-ink)} .r2{color:var(--warn-ink)} .r3{color:var(--blue-ink)}
+.lead .acts{display:flex;gap:8px;margin-top:2px}
+.btn{border:1px solid var(--line);background:var(--panel);border-radius:9px;padding:7px 12px;cursor:pointer;font-weight:500;text-decoration:none;display:inline-flex;align-items:center;gap:6px;white-space:nowrap}
+.lead .acts{flex-wrap:wrap}
+.btn:hover{background:var(--soft)}
+.btn.primary{background:var(--brand);border-color:var(--brand);color:#fff}
+.btn.primary:hover{filter:brightness(1.08)}
+.btn[disabled]{opacity:.55;cursor:default}
+.badge{display:inline-block;padding:2px 8px;border-radius:999px;font-size:11.5px;font-weight:600;background:var(--soft);color:var(--muted);white-space:nowrap}
+.badge.star{background:#fff1d6;color:#8a5a0b}
+.st-info{background:var(--blue);color:var(--blue-ink)} .st-demo{background:var(--purple);color:var(--purple-ink)}
+.st-comm{background:var(--warn);color:var(--warn-ink)} .st-won{background:var(--good);color:var(--good-ink)}
+.st-lost{background:var(--bad);color:var(--bad-ink)}
+.empty{padding:36px;text-align:center;color:var(--muted);background:var(--panel);border:1px dashed var(--line);border-radius:var(--r)}
+
+/* leads table */
+.toolbar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:12px}
+.toolbar input[type=search]{flex:1 1 260px;min-width:200px;padding:9px 12px;border:1px solid var(--line);border-radius:9px;background:var(--panel)}
+.toolbar select{padding:8px;border:1px solid var(--line);border-radius:9px;background:var(--panel)}
+.chk{display:inline-flex;align-items:center;gap:6px;padding:7px 10px;border:1px solid var(--line);border-radius:9px;background:var(--panel);cursor:pointer;user-select:none}
+.tablewrap{background:var(--panel);border:1px solid var(--line);border-radius:var(--r);overflow:auto;box-shadow:var(--shadow)}
+table{border-collapse:collapse;width:100%}
+th,td{padding:9px 12px;text-align:left;border-bottom:1px solid var(--line);white-space:nowrap}
+th{font-size:12px;color:var(--muted);font-weight:600;background:var(--soft);position:sticky;top:0;cursor:pointer}
+tbody tr.click{cursor:pointer} tbody tr.click:hover{background:var(--soft)}
+td.wrap{white-space:normal;min-width:220px}
+.num{text-align:right;font-variant-numeric:tabular-nums}
+.more{display:block;margin:12px auto}
+
+/* dashboard */
+.dhead{display:flex;flex-wrap:wrap;gap:12px;align-items:center;justify-content:space-between;margin-bottom:14px}
+.dhead input{padding:7px 10px;border:1px solid var(--line);border-radius:9px;background:var(--panel)}
+.kpis{display:grid;grid-template-columns:repeat(auto-fill,minmax(180px,1fr));gap:10px;margin-bottom:18px}
+.kpi{background:var(--panel);border:1px solid var(--line);border-radius:var(--r);padding:12px 14px;box-shadow:var(--shadow)}
+.kpi .l{font-size:12px;color:var(--muted)} .kpi .v{font-size:26px;font-weight:700;margin:2px 0}
+.kpi .s{font-size:12px;color:var(--muted)}
+.kpi.good{border-left:4px solid var(--good-ink)} .kpi.bad{border-left:4px solid var(--bad-ink)} .kpi.warn{border-left:4px solid var(--warn-ink)}
+.block{margin:0 0 20px}
+.block h3{margin:0;font-size:14.5px}
+.block .note{font-size:12.5px;color:var(--muted);margin:2px 0 8px}
+td.good{background:var(--good);color:var(--good-ink);font-weight:600}
+td.warn{background:var(--warn);color:var(--warn-ink);font-weight:600}
+td.bad{background:var(--bad);color:var(--bad-ink);font-weight:600}
+tr.total td{font-weight:700;background:var(--soft)}
+.chartbox{background:var(--panel);border:1px solid var(--line);border-radius:var(--r);padding:12px;margin-bottom:10px;height:300px;box-shadow:var(--shadow)}
+.grid2{display:grid;grid-template-columns:minmax(0,3fr) minmax(0,2fr);gap:18px}
+.grid2>div{min-width:0}
+@media (max-width:1100px){.grid2{grid-template-columns:1fr}}
+
+/* drawer */
+.scrim{position:fixed;inset:0;background:rgba(10,20,15,.35);z-index:40}
+aside.drawer{position:fixed;top:0;right:0;bottom:0;width:min(560px,100vw);background:var(--bg);z-index:50;overflow:auto;box-shadow:-8px 0 30px rgba(0,0,0,.18);display:flex;flex-direction:column}
+.dtop{position:sticky;top:0;background:var(--panel);border-bottom:1px solid var(--line);padding:14px 18px;z-index:2}
+.dtop .row{display:flex;justify-content:space-between;align-items:flex-start;gap:8px}
+.dtop .nm{font-size:18px;font-weight:700}
+.dbody{padding:16px 18px;display:flex;flex-direction:column;gap:16px}
+.box{background:var(--panel);border:1px solid var(--line);border-radius:var(--r);padding:14px}
+.box h4{margin:0 0 10px;font-size:13px;text-transform:uppercase;letter-spacing:.5px;color:var(--muted)}
+.form{display:grid;gap:10px}
+.form label{font-size:12px;color:var(--muted);font-weight:600;display:block;margin-bottom:4px}
+.form input,.form select,.form textarea{width:100%;padding:8px 10px;border:1px solid var(--line);border-radius:9px;background:var(--panel)}
+.form textarea{min-height:70px;resize:vertical}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.seg{display:flex;flex-wrap:wrap;gap:6px}
+.seg button{border:1px solid var(--line);background:var(--panel);border-radius:8px;padding:6px 10px;cursor:pointer;font-size:12.5px}
+.seg button.on{background:var(--brand);border-color:var(--brand);color:#fff}
+.seg.out button.on.bad{background:var(--bad-ink);border-color:var(--bad-ink)}
+.chips{display:flex;gap:6px;margin-top:6px;flex-wrap:wrap}
+.chips button{border:0;background:var(--soft);border-radius:999px;padding:3px 10px;font-size:12px;cursor:pointer}
+.err{color:var(--bad-ink);font-size:13px;font-weight:600}
+.kv{display:grid;grid-template-columns:130px 1fr;gap:6px 12px;font-size:13.5px}
+.kv .k{color:var(--muted)}
+.kv input,.kv select{width:100%;padding:5px 8px;border:1px solid var(--line);border-radius:7px;background:var(--panel)}
+.tl{display:flex;flex-direction:column;gap:10px}
+.tl .it{border-left:3px solid var(--line);padding:2px 0 2px 12px}
+.tl .it.conn{border-color:var(--good-ink)}
+.tl .h{font-size:12.5px;color:var(--muted)}
+.tl .n{white-space:pre-wrap}
+
+/* toast + loading */
+.toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:var(--ink);color:var(--panel);padding:10px 16px;border-radius:10px;z-index:90;box-shadow:var(--shadow);font-weight:500;max-width:90vw}
+.toast.bad{background:var(--bad-ink);color:#fff}
+.loading{padding:60px;text-align:center;color:var(--muted)}
+.spin{display:inline-block;width:18px;height:18px;border:2px solid var(--line);border-top-color:var(--brand);border-radius:50%;animation:s 0.8s linear infinite;vertical-align:middle;margin-right:8px}
+@keyframes s{to{transform:rotate(360deg)}}
+
+/* mobile */
+@media (max-width:760px){
+  .bar{flex-wrap:wrap;padding:10px 14px;gap:8px}
+  nav.tabs{position:fixed;bottom:0;left:0;right:0;background:var(--brand);padding:6px;justify-content:space-around;z-index:30}
+  nav.tabs button{flex:1}
+  .bar .right{margin-left:0;width:100%;justify-content:space-between}
+  .stamp{display:none}
+  main{padding:14px 12px 90px}
+  .cards{grid-template-columns:1fr}
+  .two{grid-template-columns:1fr}
+  .kv{grid-template-columns:110px 1fr}
+}
+</style>
+</head>
+<body>
+<header>
+  <div class="bar">
+    <div class="logo"><span class="dot"></span>Soil Spectra CRM</div>
+    <nav class="tabs" id="tabs">
+      <button data-view="queue" class="on">My Queue<span class="count" id="qcount">0</span></button>
+      <button data-view="leads">Leads</button>
+      <button data-view="dash">Dashboard</button>
+    </nav>
+    <div class="right">
+      <select id="ownerSel" title="Whose leads to show"></select>
+      <button class="btn primary" id="newLeadBtn" title="Add a lead by hand">+ New lead</button>
+      <button class="iconbtn" id="refreshBtn" title="Refresh">⟳</button>
+      <span class="stamp" id="stamp"></span>
+    </div>
+  </div>
+</header>
+
+<main id="main"><div class="loading"><span class="spin"></span>Loading CRM…</div></main>
+
+<div class="scrim hidden" id="scrim"></div>
+<aside class="drawer hidden" id="drawer"></aside>
+
+<script>
+/* ============ plumbing ============ */
+const $ = (s, el) => (el || document).querySelector(s);
+const esc = (v) => String(v == null ? '' : v).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+// This page is hosted on GitHub Pages and talks to the Apps Script web app in the background.
+// The personal code from the link (…?k=CODE) goes with every call; the script works out who you are from it.
+const CRM_API_URL = 'https://script.google.com/macros/s/AKfycbwrxWC2a6MH4ABD-q9KEd4M_dYIYOB2AybdEUfKYyXpc_uz33PkNJ-d3UttEInyvcV91A/exec';
+const LINK_KEY = Promise.resolve(new URLSearchParams(location.search).get('k') || '');
+function call(fn, ...args) {
+  return LINK_KEY.then(k => fetch(CRM_API_URL, {
+    method: 'POST', credentials: 'omit', redirect: 'follow',
+    headers: { 'Content-Type': 'text/plain;charset=utf-8' },   // plain text: no CORS pre-check
+    body: JSON.stringify({ k: k, fn: fn, args: args })
+  })).then(r => {
+    if (!r.ok) throw new Error('The CRM server did not answer (' + r.status + '). Check your internet and tap refresh.');
+    return r.json();
+  }, () => { throw new Error('Could not reach the CRM. Check your internet and tap refresh.'); })
+    .then(j => { if (!j || !j.ok) throw new Error((j && j.error) || 'Unknown error'); return j.result; });
+}
+function store(k, v) { try { if (v === undefined) return localStorage.getItem('ss_' + k); localStorage.setItem('ss_' + k, v); } catch (_) { return null; } }
+function toast(msg, bad) {
+  document.querySelectorAll('.toast').forEach(x => x.remove());
+  const t = document.createElement('div'); t.className = 'toast' + (bad ? ' bad' : ''); t.textContent = msg;
+  document.body.appendChild(t); setTimeout(() => t.remove(), bad ? 6000 : 3000);
+}
+const MON = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+function fmtDate(k, withYear) { if (!k) return ''; const p = k.split('-'); return p[2] + ' ' + MON[+p[1]-1] + (withYear ? ' ' + p[0] : ''); }
+function daysBetween(a, b) { return Math.round((Date.parse(b) - Date.parse(a)) / 86400000); }
+function addDays(k, n) { const d = new Date(Date.parse(k) + n * 86400000); return d.toISOString().slice(0, 10); }
+function shortOwner(e) { return String(e || '').split('@')[0]; }
+function statusClass(s) {
+  s = s || '';
+  if (/LOST|REJECTED/.test(s)) return 'st-lost';
+  if (/WON|PAYMENT/.test(s)) return 'st-won';
+  if (/COMMERCIAL|NEGOTIATION|QUOTE/.test(s)) return 'st-comm';
+  if (/DEMO/.test(s)) return 'st-demo';
+  if (/INFORMATION/.test(s)) return 'st-info';
+  return '';
+}
+function badge(text, cls) { return '<span class="badge ' + (cls || '') + '">' + esc(text) + '</span>'; }
+function telHref(p) { return p ? 'tel:' + p : null; }
+function waHref(p) {
+  if (!p) return null; let d = p.replace(/\D/g, ''); if (d.length === 10) d = '91' + d;
+  const t = S.boot && S.boot.watiChatLink;
+  if (!t) return 'https://wa.me/' + d;
+  if (t.indexOf('{wati_id}') !== -1) {
+    // Lead not matched to a WATI contact yet: open the WATI inbox itself.
+    return watiIdFor(p) ? t.replace(/\{wati_id\}/g, encodeURIComponent(watiIdFor(p))).replace(/\{phone\}/g, d) : t.split('{wati_id}')[0].replace(/\/+$/, '');
+  }
+  return t.replace(/\{phone\}/g, d);
+}
+function watiIdFor(p) {
+  const d = String(p || '').replace(/\D/g, '').slice(-10);
+  const l = Object.values(S.leadsById || {}).find(x => x.watiId && String(x.phone || '').replace(/\D/g, '').slice(-10) === d);
+  return l ? l.watiId : '';
+}
+function waLabel() { return S.boot && S.boot.watiChatLink ? 'WATI chat' : 'WhatsApp'; }
+function canExotel() { return !!(S.boot && S.boot.exotelReady && S.boot.myCallPhone); }
+function callBtn(l, long) {
+  if (!l.phone) return '';
+  if (canExotel()) return '<button type="button" class="btn primary exo" data-id="' + esc(l.id) + '">📞 ' + (long ? 'Call ' + esc(l.phone) : 'Call') + '</button>';
+  return '<a class="btn" href="' + esc(telHref(l.phone)) + '">📞 ' + (long ? 'Call ' : '') + esc(l.phone) + '</a>';
+}
+
+/* ============ Exotel click-to-call ============ */
+const EXO = { busy: false, polls: {}, lastSid: {} };
+document.addEventListener('click', (e) => {
+  const b = e.target.closest && e.target.closest('.exo'); if (!b) return;
+  e.preventDefault(); e.stopPropagation(); placeCall(b.dataset.id);
+});
+async function placeCall(id) {
+  if (EXO.busy) return; EXO.busy = true;
+  const l = S.leadsById[id];
+  toast('Placing call…');
+  try {
+    const r = await call('apiClickToCall', id);
+    toast('Exotel is ringing your phone (' + S.boot.myCallPhone + '). Pick up to be connected to ' + (l && l.name ? l.name : 'the lead') + '.');
+    if (S.drawerLead !== id) await openLead(id);
+    EXO.lastSid[id] = r.sid;
+    showExo(id, 'Ringing your phone…');
+    pollCall(id, r.sid, 0);
+  } catch (e) { toast(e.message || String(e), true); }
+  finally { EXO.busy = false; }
+}
+function showExo(id, text) {
+  if (S.drawerLead !== id) return;
+  let el = $('#exostatus');
+  if (!el) { const top = $('.dtop'); if (!top) return; el = document.createElement('div'); el.id = 'exostatus'; el.className = 'sub'; el.style.marginTop = '8px'; top.appendChild(el); }
+  el.innerHTML = text;
+}
+function pollCall(id, sid, n) {
+  clearTimeout(EXO.polls[id]);
+  EXO.polls[id] = setTimeout(async () => {
+    let r = null; try { r = await call('apiCallStatus', sid); } catch (_) {}
+    if (r && r.final) {
+      const mins = r.duration ? Math.floor(r.duration / 60) + 'm ' + (r.duration % 60) + 's' : '';
+      showExo(id, 'Exotel call: <b>' + esc(r.status) + '</b>' + (mins ? ' · ' + mins : '') +
+        (r.recording ? ' · <a target="_blank" rel="noopener" href="' + esc(r.recording) + '">recording</a>' : '') +
+        (r.outcome ? ' — outcome filled in below, check it and save the log.' : ''));
+      const seg = document.querySelector('.seg[data-name="outcome"]');
+      const btn = seg && r.outcome ? seg.querySelector('button[data-v="' + r.outcome + '"]') : null;
+      if (btn && !seg.querySelector('button.on')) btn.click();
+      return;
+    }
+    showExo(id, 'Call in progress' + (r && r.status ? ' (' + esc(r.status) + ')' : '') + '…');
+    if (n < 30) pollCall(id, sid, n + 1);   // keep checking for ~10 minutes
+  }, n < 6 ? 10000 : 20000);
+}
+
+/* ============ state ============ */
+const S = { boot: null, data: null, view: store('view') || 'queue', owner: null, leadsById: {},
+  qBucket: 'all', lf: { q: '', org: '', status: '', pri: false, notCalled: false, overdue: false, sort: 'created', dir: -1, limit: 150 },
+  dashDate: '', drawerLead: null, dirty: false, loading: false, chart: null };
+
+async function boot() {
+  try {
+    S.boot = await call('apiBootstrap');
+  } catch (e) { return fatal(e); }
+  const saved = store('owner');
+  S.owner = saved !== null && saved !== undefined ? saved : (S.boot.meIsCaller ? S.boot.me : '');
+  const sel = $('#ownerSel');
+  sel.innerHTML = '<option value="">Everyone</option><optgroup label="Telecallers">' +
+    S.boot.owners.map(o => '<option value="' + esc(o.email) + '">' + esc(o.label) + (o.email === S.boot.me ? ' (me)' : '') + '</option>').join('') + '</optgroup>' +
+    '<optgroup label="ASMs">' + (S.boot.asms || []).map(o => '<option value="' + esc(o.email) + '">' + esc(o.label) + ' (ASM)' + (o.email === S.boot.me ? ' (me)' : '') + '</option>').join('') + '</optgroup>' +
+    '<option value="Unassigned">Unassigned</option>';
+  sel.value = S.owner;
+  sel.onchange = () => { S.owner = sel.value; store('owner', S.owner); render(); };
+  $('#refreshBtn').onclick = () => load(true);
+  $('#newLeadBtn').onclick = openNewLead;
+  document.querySelectorAll('#tabs button').forEach(b => b.onclick = () => setView(b.dataset.view));
+  $('#scrim').onclick = closeDrawer;
+  document.addEventListener('keydown', e => { if (e.key === 'Escape') closeDrawer(); });
+  setView(S.view, true);
+  await load();
+  setInterval(() => { if (document.visibilityState === 'visible' && !S.dirty && !S.loading) load(false, true); }, 120000);
+}
+
+function fatal(e) {
+  const msg = String(e && e.message || e);
+  $('#main').innerHTML = '<div class="empty"><h2>' + (/ACCESS_DENIED/.test(msg) ? 'No access' : 'Could not load the CRM') + '</h2><p>' +
+    esc(msg.replace(/^.*ACCESS_DENIED:\s*/, '')) + '</p></div>';
+}
+
+async function load(manual, quiet) {
+  S.loading = true;
+  if (manual) $('#refreshBtn').textContent = '…';
+  try {
+    const key = S.view === 'dash' ? S.dashDate : '';
+    S.data = await call('apiData', key);
+    S.leadsById = {}; S.data.leads.forEach(l => S.leadsById[l.id] = l);
+    $('#stamp').textContent = 'Updated ' + S.data.refreshedAt;
+    // The queue is always "today"; a past dashboard date keeps the last known queue.
+    if (S.data.reportKey === S.data.today) S.todayQueue = S.data.queue;
+    render(quiet);
+  } catch (e) {
+    if (!S.data) fatal(e); else toast('Refresh failed: ' + (e.message || e), true);
+  } finally {
+    S.loading = false; $('#refreshBtn').textContent = '⟳';
+  }
+}
+
+function setView(v, noRender) {
+  S.view = v; store('view', v);
+  document.querySelectorAll('#tabs button').forEach(b => b.classList.toggle('on', b.dataset.view === v));
+  $('#ownerSel').style.visibility = v === 'dash' ? 'hidden' : 'visible';
+  if (!noRender && S.data) {
+    if (v !== 'dash' && S.data.reportKey !== S.data.today) { S.dashDate = ''; load(); return; }
+    render();
+  }
+}
+
+function mine(l) { return !S.owner || l.owner === S.owner; }
+
+function render(quiet) {
+  if (!S.data) return;
+  const queue = (S.todayQueue || []).filter(q => S.leadsById[q.id] && mine(S.leadsById[q.id]));
+  const asmWaiting = isAsm(S.owner) ? S.data.leads.filter(l => l.owner === S.owner && asmSt(l) && !asmSt(l).contacted).length : 0;
+  $('#qcount').textContent = queue.length + asmWaiting;
+  const y = window.scrollY;
+  if (S.view === 'queue') renderQueue(queue);
+  else if (S.view === 'leads') renderLeads();
+  else renderDash();
+  if (quiet) window.scrollTo(0, y);
+}
+
+/* ============ Queue ============ */
+function renderQueue(queue) {
+  const counts = { 1: 0, 2: 0, 3: 0 };
+  queue.forEach(q => counts[q.bucket]++);
+  const titles = { 1: 'Overdue follow-ups', 2: 'Follow-ups due today', 3: 'Priority leads never called — oldest first' };
+  const who = S.owner ? shortOwner(S.owner) : 'everyone';
+  let html = '<div class="qhead"><div><h2>Call queue — ' + esc(who) + '</h2><div class="sub">' +
+    esc(fmtDate(S.data.today, true)) + ' · priority = ' + esc(S.boot.priorityLabel) + '</div></div><div class="pills">' +
+    [['all', 'All', queue.length], ['1', 'Overdue', counts[1]], ['2', 'Due today', counts[2]], ['3', 'Never called', counts[3]]]
+      .map(p => '<button class="pill' + (S.qBucket === p[0] ? ' on' : '') + '" data-b="' + p[0] + '">' + p[1] + '<b>' + p[2] + '</b></button>').join('') +
+    '</div></div>';
+  const asmPart = asmQueueHtml();
+  html += asmPart;
+  if (!queue.length && !asmPart) html += '<div class="empty">Nothing waiting. 🎉 New leads and follow-ups appear here automatically.</div>';
+  [1, 2, 3].forEach(b => {
+    if (S.qBucket !== 'all' && S.qBucket !== String(b)) return;
+    const items = queue.filter(q => q.bucket === b);
+    if (!items.length) return;
+    html += '<div class="section-title">' + titles[b] + ' · ' + items.length + '</div><div class="cards">' +
+      items.slice(0, 200).map(q => leadCard(S.leadsById[q.id], q)).join('') + '</div>' +
+      (items.length > 200 ? '<p class="sub">Showing the first 200 — use the Leads tab to search.</p>' : '');
+  });
+  $('#main').innerHTML = html;
+  document.querySelectorAll('.pill').forEach(p => p.onclick = () => { S.qBucket = p.dataset.b; render(); });
+  bindCards();
+}
+
+/* ============ ASM hand-off ============ */
+const isAsm = e => !!(S.boot && (S.boot.asms || []).some(a => a.email === e));
+const asmName = e => { const a = (S.boot.asms || []).find(x => x.email === e); return a ? a.label : shortOwner(e); };
+const asmSt = l => (S.data && S.data.asm && S.data.asm[l.id]) || null;
+function asmQueueHtml() {
+  const all = S.data.leads.filter(l => asmSt(l) && !asmSt(l).contacted);
+  const days = S.boot.contactWithinDays || 2;
+  if (isAsm(S.owner)) {
+    const mine = all.filter(l => l.owner === S.owner).sort((a, b) => asmSt(a).due < asmSt(b).due ? -1 : 1);
+    return mine.length ? '<div class="section-title">New leads handed to you — contact within ' + days + ' days · ' + mine.length + '</div><div class="cards">' + mine.map(asmCard).join('') + '</div>' : '';
+  }
+  if (!S.owner || S.owner === 'mourian@bharatmandi.com' || S.boot.canAssign) {
+    const late = all.filter(l => asmSt(l).overdue).sort((a, b) => asmSt(a).due < asmSt(b).due ? -1 : 1);
+    return late.length ? '<div class="section-title">ASM hasn’t contacted in ' + days + ' days — chase them · ' + late.length + '</div><div class="cards">' + late.map(asmCard).join('') + '</div>' : '';
+  }
+  return '';
+}
+function asmCard(l) {
+  const st = asmSt(l), wa = waHref(l.phone);
+  const tag = st.overdue ? '<span class="badge tag-over">Overdue — was due ' + esc(fmtDate(st.due)) + '</span>' : '<span class="badge tag-due">Contact by ' + esc(fmtDate(st.due)) + '</span>';
+  return '<div class="lead" data-id="' + esc(l.id) + '"><div class="top"><div><div class="nm">' + esc(l.name || '(no name)') + '</div><div class="org">' + esc(l.orgName || '—') + '</div></div>' +
+    '<div>' + (l.priority ? badge('★ ' + l.org, 'star') : badge(l.org)) + '</div></div>' +
+    '<div class="reason r2">Assigned to ' + esc(asmName(st.asm)) + ' by ' + esc(shortOwner(st.by)) + ' on ' + esc(fmtDate(st.at)) + (st.note ? ' — “' + esc(st.note) + '”' : '') + '</div>' +
+    '<div class="meta">' + tag + (l.place ? '<span>· ' + esc(l.place) + '</span>' : '') + '</div>' +
+    '<div class="acts">' + callBtn(l, false) + (wa ? '<a class="btn" target="_blank" rel="noopener" href="' + esc(wa) + '">' + waLabel() + '</a>' : '') +
+    '<button class="btn open" data-id="' + esc(l.id) + '">Open</button></div></div>';
+}
+function asmBoxHtml(l, d) {
+  const st = asmSt(l), asms = S.boot.asms || [];
+  const pick = sel => '<select id="asmSel" aria-label="ASM">' + (sel ? '' : '<option value="">Choose ASM… (no district match)</option>') + asms.map(a => '<option value="' + esc(a.email) + '"' + (a.email === sel ? ' selected' : '') + '>' +
+    esc(a.label) + ' — ' + esc(a.districts.filter(z => z !== 'Tiruchirappalli').join(', ')) + (a.email === d.asmSuggest ? ' (matches district)' : '') + '</option>').join('') + '</select>';
+  const noteBox = '<input id="asmNote" placeholder="Note for the ASM (optional)" style="flex:1 1 200px">';
+  if (st) {
+    const tag = st.contacted ? '<span class="badge ' + (st.onTime ? 'tag-ok' : 'tag-due') + '">First contact ' + esc(fmtDate(st.first)) + (st.onTime ? ' — on time' : ' — late') + '</span>'
+      : st.overdue ? '<span class="badge tag-over">Not contacted — was due ' + esc(fmtDate(st.due)) + '</span>' : '<span class="badge tag-due">Contact by ' + esc(fmtDate(st.due)) + '</span>';
+    return '<div class="box asmbox"><h4>ASM</h4><div><b>' + esc(asmName(st.asm)) + '</b> owns this lead · assigned by ' + esc(shortOwner(st.by)) + ' on ' + esc(fmtDate(st.at, true)) +
+      ' · screened by ' + esc(shortOwner(st.screened) || '—') + '</div>' + (st.note ? '<div class="sub">Note: ' + esc(st.note) + '</div>' : '') + '<div class="row2">' + tag + '</div>' +
+      (S.boot.canAssign ? '<details style="margin-top:8px"><summary class="sub" style="cursor:pointer">Reassign to another ASM</summary><div class="row2">' + pick(st.asm) + noteBox + '<button class="btn primary" id="asmGo">Reassign</button></div></details>' : '') +
+      '<div class="err" id="asmErr"></div></div>';
+  }
+  if (!S.boot.canAssign || isAsm(l.owner)) return '';
+  return '<div class="box asmbox"><h4>Hand over to an ASM</h4><div class="sub">Status now: ' + esc(l.status) + '. The ASM will own this lead, get an email, and must contact the lead within ' + (S.boot.contactWithinDays || 2) + ' days.</div>' +
+    '<div class="row2">' + pick(d.asmSuggest) + noteBox + '<button class="btn primary" id="asmGo">Assign</button></div><div class="err" id="asmErr"></div></div>';
+}
+function bindAsmBox(l) {
+  const go = $('#asmGo'); if (!go) return;
+  go.onclick = async () => {
+    const who = $('#asmSel').value;
+    if (!who) { $('#asmErr').textContent = 'Choose an ASM.'; return; }
+    go.disabled = true; go.textContent = 'Assigning…'; $('#asmErr').textContent = '';
+    try {
+      const res = await call('apiAssignAsm', l.id, who, $('#asmNote').value.trim());
+      toast('Assigned to ' + res.asm.name + ' — they’ll get an email in a few minutes');
+      S.dirty = false;
+      await load(false, true);
+      openLead(l.id);
+    } catch (e) { $('#asmErr').textContent = String(e.message || e).replace(/^Error:\s*/, ''); go.disabled = false; go.textContent = 'Assign'; }
+  };
+}
+
+function leadCard(l, q) {
+  const age = l.created ? daysBetween(l.created, S.data.today) : '';
+  const tel = telHref(l.phone), wa = waHref(l.phone);
+  return '<div class="lead" data-id="' + esc(l.id) + '">' +
+    '<div class="top"><div><div class="nm">' + esc(l.name || '(no name)') + '</div><div class="org">' + esc(l.orgName || '—') + '</div></div>' +
+    '<div>' + (l.priority ? badge('★ ' + l.org, 'star') : badge(l.org)) + '</div></div>' +
+    (q ? '<div class="reason r' + q.bucket + '">' + esc(q.reason) + '</div>' : '') +
+    '<div class="meta">' + badge(l.status, statusClass(l.status)) +
+    (l.lastOutcome ? '<span>Last: ' + esc(l.lastOutcome.replace('CALLED AND ', '')) + ' · ' + esc(fmtDate(l.lastContact)) + '</span>' : '<span>Not called yet</span>') +
+    (l.place ? '<span>· ' + esc(l.place) + '</span>' : '') +
+    (age !== '' ? '<span>· ' + age + 'd old</span>' : '') +
+    (!S.owner ? '<span>· ' + esc(shortOwner(l.owner)) + '</span>' : '') + '</div>' +
+    '<div class="acts">' +
+    callBtn(l, false) + (canExotel() && l.phone ? '<span class="sub" style="align-self:center">' + esc(l.phone) + '</span>' : '') +
+    (wa ? '<a class="btn" target="_blank" rel="noopener" href="' + esc(wa) + '">' + waLabel() + '</a>' : '') +
+    '<button class="btn open" data-id="' + esc(l.id) + '">Log</button></div></div>';
+}
+function bindCards() {
+  document.querySelectorAll('.lead .open').forEach(b => b.onclick = (e) => { e.stopPropagation(); openLead(b.dataset.id); });
+}
+
+/* ============ Leads ============ */
+function renderLeads() {
+  const f = S.lf, today = S.data.today, q = f.q.trim().toLowerCase();
+  let rows = S.data.leads.filter(l => mine(l) &&
+    (!f.org || l.org === f.org) && (!f.status || l.status === f.status) &&
+    (!f.pri || l.priority) && (!f.notCalled || !l.called) &&
+    (!f.overdue || (l.open && l.followup && l.followup < today)) &&
+    (!q || (l.name + ' ' + l.orgName + ' ' + l.phone + ' ' + l.place + ' ' + l.id).toLowerCase().indexOf(q) !== -1));
+  const key = f.sort, dir = f.dir;
+  rows.sort((a, b) => { const x = a[key] == null ? '' : a[key], y = b[key] == null ? '' : b[key]; return x < y ? -dir : x > y ? dir : 0; });
+
+  const orgs = Array.from(new Set(S.data.leads.map(l => l.org))).sort();
+  const opt = (v, cur, lab) => '<option value="' + esc(v) + '"' + (v === cur ? ' selected' : '') + '>' + esc(lab || v) + '</option>';
+  const cols = [['priority', '★'], ['name', 'Lead'], ['org', 'Org type'], ['owner', 'Owner'], ['status', 'Status'],
+    ['lastOutcome', 'Last outcome'], ['lastContact', 'Last contact'], ['followup', 'Follow-up'], ['attempts', 'Calls'], ['created', 'Created']];
+
+  let html = '<div class="toolbar"><input type="search" id="lq" placeholder="Search name, organisation, phone, place…" value="' + esc(f.q) + '">' +
+    '<select id="lorg">' + opt('', f.org, 'All org types') + orgs.map(o => opt(o, f.org)).join('') + '</select>' +
+    '<select id="lst">' + opt('', f.status, 'All statuses') + S.boot.lists.LEAD_STATUS.map(s => opt(s, f.status)).join('') + '</select>' +
+    chk('pri', 'Priority only', f.pri) + chk('notCalled', 'Not called', f.notCalled) + chk('overdue', 'Overdue', f.overdue) +
+    '</div><div class="sub" style="margin-bottom:8px">' + rows.length + ' lead(s)</div>';
+  html += '<div class="tablewrap"><table><thead><tr>' + cols.map(c => '<th data-k="' + c[0] + '">' + c[1] +
+    (f.sort === c[0] ? (f.dir > 0 ? ' ▲' : ' ▼') : '') + '</th>').join('') + '</tr></thead><tbody>' +
+    rows.slice(0, f.limit).map(l => '<tr class="click" data-id="' + esc(l.id) + '">' +
+      '<td>' + (l.priority ? '★' : '') + '</td>' +
+      '<td class="wrap"><b>' + esc(l.name || '(no name)') + '</b><br><span class="sub">' + esc(l.orgName || '') + (l.place ? ' · ' + esc(l.place) : '') + '</span></td>' +
+      '<td>' + esc(l.org) + '</td><td>' + esc(shortOwner(l.owner)) + '</td>' +
+      '<td>' + badge(l.status, statusClass(l.status)) + '</td>' +
+      '<td>' + esc((l.lastOutcome || '').replace('CALLED AND ', '')) + '</td>' +
+      '<td>' + esc(fmtDate(l.lastContact)) + '</td>' +
+      '<td' + (l.open && l.followup && l.followup < today ? ' class="bad"' : '') + '>' + esc(fmtDate(l.followup)) + '</td>' +
+      '<td class="num">' + l.attempts + '</td><td>' + esc(fmtDate(l.created)) + '</td></tr>').join('') +
+    '</tbody></table></div>' +
+    (rows.length > f.limit ? '<button class="btn more" id="more">Show more (' + (rows.length - f.limit) + ' left)</button>' : '');
+  $('#main').innerHTML = html;
+
+  const lq = $('#lq');
+  lq.oninput = () => { f.q = lq.value; f.limit = 150; clearTimeout(S._t); S._t = setTimeout(() => { renderLeads(); const n = $('#lq'); n.focus(); n.setSelectionRange(n.value.length, n.value.length); }, 200); };
+  $('#lorg').onchange = e => { f.org = e.target.value; renderLeads(); };
+  $('#lst').onchange = e => { f.status = e.target.value; renderLeads(); };
+  document.querySelectorAll('.chk input').forEach(c => c.onchange = () => { f[c.dataset.k] = c.checked; renderLeads(); });
+  document.querySelectorAll('th[data-k]').forEach(th => th.onclick = () => { const k = th.dataset.k; f.dir = f.sort === k ? -f.dir : 1; f.sort = k; renderLeads(); });
+  document.querySelectorAll('tr.click').forEach(tr => tr.onclick = () => openLead(tr.dataset.id));
+  const more = $('#more'); if (more) more.onclick = () => { f.limit += 200; renderLeads(); };
+}
+function chk(k, label, on) { return '<label class="chk"><input type="checkbox" data-k="' + k + '"' + (on ? ' checked' : '') + '>' + label + '</label>'; }
+
+/* ============ Dashboard ============ */
+function fmtVal(v, f, delta) {
+  if (v === '' || v == null) return '–';
+  if (typeof v !== 'number') return esc(v);
+  const sign = delta && v > 0 ? '+' : '';
+  if (f === 'pct') return sign + Math.round(v * 100) + '%';
+  if (f === 'dec') return sign + v.toFixed(1);
+  return sign + v.toLocaleString('en-IN');
+}
+// ASMs: how many leads each owns, split by current status. Click a name to open their leads.
+function asmStatusHtml(stateOf) {
+  const asms = S.boot.asms || [];
+  if (!asms.length) return '';
+  const order = S.boot.lists.LEAD_STATUS;
+  const owned = {}; asms.forEach(a => owned[a.email] = S.data.leads.filter(l => l.owner === a.email));
+  // These stages always show (even at 0); any other status an ASM's lead is in is added after them.
+  const ALWAYS = ['ASSIGNED TO ASM', 'DEMO SCHEDULED', 'DEMO COMPLETED', 'QUOTE SHARED', 'PAYMENT COMPLETED', 'CLOSED - WON - ACTIVATED', 'CLOSED - LOST'];
+  const used = order.filter(s => ALWAYS.indexOf(s) !== -1 || asms.some(a => owned[a.email].some(l => l.status === s)));
+  const extra = Array.from(new Set(asms.flatMap(a => owned[a.email].map(l => l.status)).filter(s => order.indexOf(s) === -1)));
+  const cols = used.concat(extra);
+  const head = ['ASM', 'Leads owned', 'Not contacted yet', 'Overdue (2 days)'].concat(cols.map(s => s.charAt(0) + s.slice(1).toLowerCase()));
+  const tot = new Array(head.length - 1).fill(0);
+  const rows = asms.map(a => {
+    const L = owned[a.email], st = L.map(stateOf).filter(Boolean);
+    const vals = [L.length, st.filter(x => !x.contacted).length, st.filter(x => x.overdue).length].concat(cols.map(s => L.filter(l => l.status === s).length));
+    vals.forEach((v, i) => tot[i] += v);
+    return '<tr class="click" data-asm="' + esc(a.email) + '" title="Open ' + esc(a.label) + '’s leads"><td><b>' + esc(a.label) + '</b></td>' +
+      vals.map((v, i) => '<td class="num"' + (i === 2 && v > 0 ? ' style="color:var(--bad-ink);font-weight:700"' : '') + '>' + v + '</td>').join('') + '</tr>';
+  }).join('');
+  return '<div class="block"><h3>ASMs — leads owned and where they stand</h3><div class="note">Current status of every lead each ASM owns. Click a name to see their leads.</div>' +
+    '<div class="tablewrap"><table><thead><tr>' + head.map((h, i) => '<th' + (i ? ' class="num"' : '') + '>' + esc(h) + '</th>').join('') + '</tr></thead><tbody>' + rows +
+    '<tr class="total"><td>Total</td>' + tot.map(v => '<td class="num">' + v + '</td>').join('') + '</tr></tbody></table></div></div>';
+}
+function bindAsmStatus() {
+  document.querySelectorAll('tr[data-asm]').forEach(tr => tr.onclick = () => {
+    S.owner = tr.dataset.asm; store('owner', S.owner); const sel = $('#ownerSel'); if (sel) sel.value = S.owner; setView('leads');
+  });
+}
+
+function renderDash() {
+  const d = S.data;
+  let html = '<div class="dhead"><div><h2>Dashboard — ' + esc(fmtDate(d.reportKey, true)) + '</h2><div class="sub">Priority segment: ' +
+    esc(S.boot.priorityLabel) + ' · ' + d.headline.allLeads + ' leads in total</div></div>' +
+    '<div>Report date <input type="date" id="ddate" max="' + d.today + '" value="' + d.reportKey + '"> ' +
+    (d.reportKey !== d.today ? '<button class="btn" id="dtoday">Today</button>' : '') + '</div></div>';
+  html += '<div class="kpis">' + d.cards.map(c => '<div class="kpi ' + (c.tone || '') + '"><div class="l">' + esc(c.label) +
+    '</div><div class="v">' + fmtVal(c.value, c.fmt) + '</div><div class="s">' + esc(c.sub) + '</div></div>').join('') + '</div>';
+  html += asmStatusHtml(asmSt);
+
+  const trend = d.blocks.find(b => b.chart);
+  html += '<div class="grid2"><div>' + blockHtml(d.blocks[1]) + '</div><div>' +
+    '<div class="block"><h3>Last 14 days</h3><div class="note">New leads, calls and priority leads reached each day.</div>' +
+    '<div class="chartbox"><canvas id="trend"></canvas></div></div></div></div>';
+  d.blocks.forEach((b, i) => { if (i === 1 || b.chart) return; html += blockHtml(b); });
+  if (trend) html += blockHtml(trend);
+  $('#main').innerHTML = html;
+
+  bindAsmStatus();
+  $('#ddate').onchange = e => { S.dashDate = e.target.value; load(); };
+  const t = $('#dtoday'); if (t) t.onclick = () => { S.dashDate = ''; load(); };
+  if (trend && window.Chart) drawTrend(trend);
+}
+function blockHtml(b) {
+  const delta = !!b.rowFormats;
+  let h = '<div class="block"><h3>' + esc(b.title) + '</h3>' + (b.note ? '<div class="note">' + esc(b.note) + '</div>' : '') +
+    '<div class="tablewrap"><table><thead><tr>' + b.header.map((x, i) => '<th' + (i ? ' class="num"' : '') + '>' + esc(x) + '</th>').join('') + '</tr></thead><tbody>';
+  b.rows.forEach((r, ri) => {
+    const isTotal = ri >= b.rows.length - b.totals;
+    if (r[0] === 'Unassigned' && r.slice(1).every(v => v === 0 || v === '')) return; // empty row
+    h += '<tr' + (isTotal ? ' class="total"' : '') + '>' + r.map((v, ci) => {
+      const f = delta && ci > 0 ? b.rowFormats[ri] : b.formats[ci];
+      const tone = b.tones[ri][ci];
+      return '<td class="' + (ci ? 'num ' : '') + (tone || '') + '">' + (ci === 0 ? esc(v) : fmtVal(v, f, delta && ci === 3)) + '</td>';
+    }).join('') + '</tr>';
+  });
+  return h + '</tbody></table></div></div>';
+}
+function drawTrend(b) {
+  if (S.chart) { S.chart.destroy(); S.chart = null; }
+  const css = getComputedStyle(document.documentElement);
+  const colors = ['#1f4d36', '#c9822b', '#3d7fc1', '#7fb38f', '#9b6bc6'];
+  S.chart = new Chart($('#trend'), {
+    type: 'line',
+    data: { labels: b.rows.map(r => r[0].slice(0, 6)),
+      datasets: b.header.slice(1).map((name, i) => ({ label: name, data: b.rows.map(r => r[i + 1]), borderColor: colors[i], backgroundColor: colors[i], tension: .25, pointRadius: 2, borderWidth: 2 })) },
+    options: { maintainAspectRatio: false, interaction: { mode: 'index', intersect: false },
+      plugins: { legend: { position: 'bottom', labels: { boxWidth: 10, color: css.getPropertyValue('--muted') } } },
+      scales: { y: { beginAtZero: true, ticks: { color: css.getPropertyValue('--muted') }, grid: { color: css.getPropertyValue('--line') } },
+                x: { ticks: { color: css.getPropertyValue('--muted') }, grid: { display: false } } } }
+  });
+}
+
+/* ============ Lead drawer ============ */
+async function openLead(id) {
+  const l = S.leadsById[id]; if (!l) return;
+  S.drawerLead = id; S.dirty = false;
+  const dr = $('#drawer');
+  dr.innerHTML = drawerTop(l) + '<div class="dbody"><div class="loading"><span class="spin"></span>Loading lead…</div></div>';
+  dr.classList.remove('hidden'); $('#scrim').classList.remove('hidden');
+  $('#dclose').onclick = closeDrawer;
+  try {
+    const detail = await call('apiLead', id);
+    if (S.drawerLead !== id) return;
+    renderDrawer(l, detail);
+  } catch (e) { $('.dbody', dr).innerHTML = '<div class="err">' + esc(e.message || e) + '</div>'; }
+}
+function closeDrawer() {
+  if (S.dirty && !confirm('Discard the unsaved activity?')) return;
+  S.drawerLead = null; S.dirty = false;
+  $('#drawer').classList.add('hidden'); $('#scrim').classList.add('hidden');
+}
+function drawerTop(l) {
+  const tel = telHref(l.phone), wa = waHref(l.phone);
+  return '<div class="dtop"><div class="row"><div><div class="nm">' + esc(l.name || '(no name)') + '</div><div class="sub">' +
+    esc(l.orgName || '') + '</div></div><button class="btn" id="dclose">✕</button></div>' +
+    '<div class="meta" style="display:flex;gap:6px;flex-wrap:wrap;margin-top:8px">' + (l.priority ? badge('★ ' + l.org, 'star') : badge(l.org)) +
+    badge(l.status, statusClass(l.status)) + badge(shortOwner(l.owner)) + '</div>' +
+    '<div style="display:flex;gap:8px;margin-top:10px;flex-wrap:wrap">' + callBtn(l, true) +
+    (canExotel() && tel ? '<a class="btn" href="' + esc(tel) + '" title="Dial from this device instead">Dial directly</a>' : '') +
+    (wa ? '<a class="btn" target="_blank" rel="noopener" href="' + esc(wa) + '">' + waLabel() + '</a>' : '') + '</div></div>';
+}
+function renderDrawer(l, d) {
+  const L = S.boot.lists, today = S.data.today;
+  const form = '<div class="box"><h4>Log activity</h4><div class="form" id="logform">' +
+    '<div class="two"><div><label>Date</label><input type="date" name="date" max="' + today + '" value="' + today + '"></div>' +
+    '<div><label>Channel</label><div class="seg" data-name="channel">' + L.CHANNEL.map((c, i) => '<button type="button" data-v="' + esc(c) + '"' + (i === 0 ? ' class="on"' : '') + '>' + esc(c) + '</button>').join('') + '</div></div></div>' +
+    '<div><label>Outcome</label><div class="seg out" data-name="outcome">' + L.OUTCOME.map(o => '<button type="button" data-v="' + esc(o) + '">' + esc(o.replace('CALLED AND ', '')) + '</button>').join('') + '</div></div>' +
+    '<div><label>Lead status after this contact</label><select name="status">' + L.LEAD_STATUS.filter(x => x !== 'ASSIGNED TO ASM' || d.status === x).map(s => '<option' + (s === d.status ? ' selected' : '') + '>' + esc(s) + '</option>').join('') + '</select></div>' +
+    '<div id="salebox" class="pitch hidden"><div class="sub" id="salehint" style="margin-bottom:6px"></div>' +
+    '<div class="two"><div><label id="devLabel">Devices sold</label><input name="devices" inputmode="numeric" placeholder="e.g. 2" value="' + esc(d.lastSale ? d.lastSale.devices : '') + '"></div>' +
+    '<div><label>Price per device (Rs.)</label><input name="unitPrice" inputmode="numeric" placeholder="e.g. 90500" value="' + esc(d.lastSale ? d.lastSale.unitPrice : '') + '"></div></div>' +
+    '<div class="sub" id="saleTotal" style="margin-top:6px"></div></div>' +
+    '<div id="pitchbox" class="pitch hidden"><div class="sub" style="margin-bottom:6px">Pitch (needed for a connected call). If you didn\'t discuss an offer, choose "No offer discussed".</div>' +
+    '<div class="two"><div><label>Offer pitched</label><select name="offer"><option value="">Choose…</option>' + L.OFFER.map(o => '<option>' + esc(o) + '</option>').join('') + '</select></div>' +
+    '<div><label>Lead reaction</label><select name="reaction"><option value="">Choose…</option>' + L.REACTION.map(o => '<option>' + esc(o) + '</option>').join('') + '</select></div></div>' +
+    '<div class="two"><div><label>Price quoted (Rs.)</label><input name="price" inputmode="numeric" placeholder="e.g. 90500"></div>' +
+    '<div><label>Discount given (Rs.)</label><input name="discount" inputmode="numeric" placeholder="0 if none"></div></div></div>' +
+    '<div><label>Notes</label><textarea name="notes" placeholder="What was discussed? Interest, objections, farmer count, crops…"></textarea></div>' +
+    '<div class="two"><div><label>Next step</label><input name="nextStep" placeholder="e.g. Share brochure, book demo"></div>' +
+    '<div><label>Next follow-up date</label><input type="date" name="followup" min="' + today + '"><div class="chips">' +
+    [['Tomorrow', 1], ['+2 days', 2], ['+1 week', 7], ['None', 0]].map(c => '<button type="button" data-d="' + c[1] + '">' + c[0] + '</button>').join('') + '</div></div></div>' +
+    '<div class="err" id="ferr"></div><div><button class="btn primary" id="save">Save activity</button></div></div></div>';
+
+  const details = '<div class="box"><h4>Lead details</h4><div class="kv">' + d.fields.map(f => {
+    let v = '<span>' + esc(f.value || '—') + '</span>';
+    if (f.editable) {
+      if (f.key === 'org_type') v = '<select data-f="org_type">' + ['' ].concat(L.ORG_TYPE).map(o => '<option' + (o === f.value ? ' selected' : '') + '>' + esc(o) + '</option>').join('') + '</select>';
+      else if (f.key === 'owner' && isAsm(f.value)) v = '<span>' + esc(asmName(f.value)) + ' (ASM) — use “Reassign” above</span>';
+      else if (f.key === 'owner') v = '<select data-f="owner"><option value="">Unassigned</option>' + S.boot.owners.map(o => '<option value="' + esc(o.email) + '"' + (o.email === f.value ? ' selected' : '') + '>' + esc(o.label) + '</option>').join('') + '</select>';
+      else v = '<input data-f="' + esc(f.key) + '" value="' + esc(f.value) + '">';
+    } else if (f.key === 'phone_number' && f.value) v = '<a href="tel:' + esc(f.value) + '">' + esc(f.value) + '</a>';
+    return '<div class="k">' + esc(f.label) + '</div><div>' + v + '</div>';
+  }).join('') + '</div><div style="margin-top:10px"><button class="btn hidden" id="saveDetails">Save details</button> <span class="err" id="derr"></span></div></div>';
+
+  const hist = '<div class="box"><h4>History · ' + d.activities.length + '</h4>' + (d.activities.length ? '<div class="tl">' + d.activities.map(a =>
+    '<div class="it' + (a.outcome === 'CALLED AND CONNECTED' ? ' conn' : '') + '"><div class="h">' + esc(fmtDate(a.date, true)) + ' · ' + esc(a.channel || '') + ' · ' +
+    esc(a.outcome) + (a.by ? ' · ' + esc(a.by) : '') + '</div><div>' + badge(a.status || '—', statusClass(a.status)) + '</div>' +
+    (a.notes ? '<div class="n">' + esc(a.notes) + '</div>' : '') +
+    (a.offer ? '<div class="sub">Pitched: ' + esc(a.offer) + (a.price !== '' && a.price != null ? ' · Rs. ' + esc(Number(a.price).toLocaleString('en-IN')) : '') + (a.discount ? ' · discount Rs. ' + esc(Number(a.discount).toLocaleString('en-IN')) : '') + (a.reaction ? ' · ' + esc(a.reaction) : '') + '</div>' : '') +
+    (a.recording ? '<div class="sub">🎧 <a target="_blank" rel="noopener" href="' + esc(a.recording) + '">Call recording</a>' +
+      (a.callDuration ? ' · ' + Math.floor(a.callDuration / 60) + 'm ' + (a.callDuration % 60) + 's' : '') + '</div>' +
+      (/drive\.google\.com/.test(a.recording) ? '' : '<audio controls preload="none" src="' + esc(a.recording) + '" style="width:100%;height:32px;margin-top:4px"></audio>') :
+      (a.callDuration ? '<div class="sub">Exotel call · recording on its way</div>' : '')) +
+    (a.devices !== '' && a.devices != null && a.unitPrice !== '' && a.unitPrice != null ? '<div class="sub"><b>' + (a.status === 'QUOTE SHARED' ? 'Quoted' : 'Sold') + ': ' + esc(a.devices) + ' device' + (a.devices == 1 ? '' : 's') +
+      ' × Rs. ' + esc(Number(a.unitPrice).toLocaleString('en-IN')) + ' = Rs. ' + esc((a.devices * a.unitPrice).toLocaleString('en-IN')) + '</b></div>' : '') +
+    (a.nextStep ? '<div class="sub">Next: ' + esc(a.nextStep) + '</div>' : '') +
+    (a.followup ? '<div class="sub">Follow-up: ' + esc(fmtDate(a.followup, true)) + '</div>' : '') + '</div>').join('') + '</div>' : '<div class="sub">No activity logged yet.</div>') + '</div>';
+
+  $('#drawer').innerHTML = drawerTop(l) + '<div class="dbody">' + asmBoxHtml(l, d) + form + hist + details + '</div>';
+  $('#dclose').onclick = closeDrawer;
+  bindForm(l);
+  bindDetails(l);
+  bindAsmBox(l);
+}
+function bindForm(l) {
+  const f = $('#logform');
+  const val = { channel: S.boot.lists.CHANNEL[0], outcome: '' };
+  f.querySelectorAll('.seg').forEach(seg => seg.querySelectorAll('button').forEach(b => b.onclick = () => {
+    seg.querySelectorAll('button').forEach(x => x.classList.remove('on')); b.classList.add('on');
+    val[seg.dataset.name] = b.dataset.v; S.dirty = true;
+    if (seg.dataset.name === 'outcome') b.classList.toggle('bad', /REJECTED|WRONG/.test(b.dataset.v));
+    if (seg.dataset.name === 'outcome') $('#pitchbox').classList.toggle('hidden', b.dataset.v !== 'CALLED AND CONNECTED');
+  }));
+  f.querySelector('[name=offer]').addEventListener('change', () => {
+    const none = f.querySelector('[name=offer]').value === 'No offer discussed';
+    ['reaction', 'price', 'discount'].forEach(n => { const el = f.querySelector('[name=' + n + ']'); el.closest('div').style.display = none ? 'none' : ''; if (none) el.value = ''; });
+  });
+  f.querySelector('[name=offer]').addEventListener('change', () => { const o = f.querySelector('[name=offer]').value, pr = f.querySelector('[name=price]');
+    const m = o.match(/Rs\. ([\d,]+)/); if (!pr.value) pr.value = o === 'Soil Health Clinic setup' ? '90500' : m ? m[1].replace(/,/g, '') : ''; });
+  f.querySelectorAll('input,textarea,select').forEach(i => i.addEventListener('input', () => S.dirty = true));
+  // Devices + price per device for Quote shared / Payment completed / Closed - won.
+  const L = S.boot.lists, money = n => 'Rs. ' + Number(n).toLocaleString('en-IN');
+  const saleUpdate = () => {
+    const st = f.querySelector('[name=status]').value;
+    const on = (L.SALE_STATUSES || []).indexOf(st) !== -1, quote = st === 'QUOTE SHARED';
+    $('#salebox').classList.toggle('hidden', !on);
+    $('#devLabel').textContent = quote ? 'Devices quoted' : 'Devices sold';
+    $('#salehint').textContent = quote ? 'Quote: how many devices, at what price per device (optional).' : 'Sale: how many devices were sold, and the price per device (needed).';
+    const n = Number(f.querySelector('[name=devices]').value), pr = Number(String(f.querySelector('[name=unitPrice]').value).replace(/[,\s]/g, ''));
+    $('#saleTotal').textContent = n > 0 && pr > 0 ? 'Total: ' + money(n * pr) : '';
+  };
+  f.querySelector('[name=status]').addEventListener('change', saleUpdate);
+  ['devices', 'unitPrice'].forEach(n => f.querySelector('[name=' + n + ']').addEventListener('input', saleUpdate));
+  saleUpdate();
+  f.querySelectorAll('.chips button').forEach(b => b.onclick = () => {
+    const n = +b.dataset.d; f.querySelector('[name=followup]').value = n ? addDays(S.data.today, n) : ''; S.dirty = true;
+  });
+  $('#save').onclick = async () => {
+    const g = n => f.querySelector('[name=' + n + ']').value;
+    const payload = { leadId: l.id, date: g('date'), channel: val.channel, outcome: val.outcome, status: g('status'),
+      notes: g('notes'), nextStep: g('nextStep'), followup: g('followup'),
+      offer: g('offer'), price: g('price'), discount: g('discount'), reaction: g('reaction'),
+      devices: $('#salebox').classList.contains('hidden') ? '' : g('devices'),
+      unitPrice: $('#salebox').classList.contains('hidden') ? '' : g('unitPrice'),
+      callSid: EXO.lastSid[S.drawerLead] || '' };
+    if (!payload.outcome) { $('#ferr').textContent = 'Choose an outcome.'; return; }
+    const btn = $('#save'); btn.disabled = true; btn.textContent = 'Saving…'; $('#ferr').textContent = '';
+    try {
+      const res = await call('apiLogActivity', payload);
+      S.dirty = false; delete EXO.lastSid[l.id]; toast((res && res.warning) || ('Activity saved for ' + (l.name || l.id)));
+      await load(false, true);
+      if (S.drawerLead === l.id) openLead(l.id);
+    } catch (e) {
+      $('#ferr').textContent = String(e.message || e).replace(/^Error:\s*/, '');
+      btn.disabled = false; btn.textContent = 'Save activity';
+    }
+  };
+}
+function openNewLead() {
+  if (!S.data) return;
+  if (S.dirty && !confirm('Discard the unsaved activity?')) return;
+  S.drawerLead = '__new'; S.dirty = false;
+  const L = S.boot.lists, me = S.boot.meIsCaller ? S.boot.me : '';
+  const opt = (v, lab, sel) => '<option value="' + esc(v) + '"' + (sel ? ' selected' : '') + '>' + esc(lab) + '</option>';
+  $('#drawer').innerHTML = '<div class="dtop"><div class="row"><div><div class="nm">New lead</div><div class="sub">Add someone who reached us outside the forms / WATI</div></div>' +
+    '<button class="btn" id="dclose">✕</button></div></div><div class="dbody"><div class="box"><div class="form" id="nlform">' +
+    '<div class="two"><div><label>Name *</label><input name="name" maxlength="120"></div>' +
+    '<div><label>Mobile number *</label><input name="phone" inputmode="tel" placeholder="10-digit mobile"></div></div>' +
+    '<div class="two"><div><label>Organisation</label><input name="orgName" placeholder="FPO / company / shop name"></div>' +
+    '<div><label>Org type</label><select name="orgType">' + opt('', 'Work it out from the name') + L.ORG_TYPE.map(o => opt(o, o)).join('') + '</select></div></div>' +
+    '<div class="two"><div><label>State</label><select name="state">' + opt('', '—') + ['Tamil Nadu', 'Karnataka', 'Andhra Pradesh', 'Telangana', 'Kerala', 'Maharashtra'].map(o => opt(o, o)).join('') + opt('Other', 'Other') + '</select></div>' +
+    '<div><label>District</label><input name="district"></div></div>' +
+    '<div class="two"><div><label>Came from *</label><select name="source">' + opt('', 'Choose…') + (S.boot.manualSources || []).map(o => opt(o, o)).join('') + '</select></div>' +
+    '<div><label>Owner</label><select name="owner">' + opt('', me ? 'Me' : 'By state') + S.boot.owners.map(o => opt(o.email, o.label, false)).join('') + '</select></div></div>' +
+    '<div><label>Notes</label><textarea name="notes" placeholder="How they reached us, what they want"></textarea></div>' +
+    '<div class="err" id="nlerr"></div><div><button class="btn primary" id="nlsave">Add lead</button></div></div></div></div>';
+  $('#drawer').classList.remove('hidden'); $('#scrim').classList.remove('hidden');
+  $('#dclose').onclick = closeDrawer;
+  const f = $('#nlform');
+  f.querySelectorAll('input,textarea,select').forEach(i => i.addEventListener('input', () => S.dirty = true));
+  $('#nlsave').onclick = async () => {
+    const g = n => f.querySelector('[name=' + n + ']').value.trim();
+    const payload = { name: g('name'), phone: g('phone'), orgName: g('orgName'), orgType: g('orgType'),
+      state: g('state') === 'Other' ? '' : g('state'), district: g('district'), source: g('source'), owner: g('owner'), notes: g('notes') };
+    const digits = payload.phone.replace(/\D/g, '');
+    if (!payload.name) { $('#nlerr').textContent = 'Enter the name.'; return; }
+    if (digits.length < 10) { $('#nlerr').textContent = 'Enter a valid 10-digit mobile number.'; return; }
+    if (!payload.source) { $('#nlerr').textContent = 'Choose where the lead came from.'; return; }
+    const btn = $('#nlsave'); btn.disabled = true; btn.textContent = 'Adding…'; $('#nlerr').textContent = '';
+    try {
+      const res = await call('apiAddLead', payload);
+      S.dirty = false;
+      await load(false, true);
+      if (res.exists) toast('This number is already in the CRM' + (res.name ? ' (' + res.name + ')' : '') +
+        (res.filled && res.filled.length ? ' — added the ' + res.filled.join(', ') + ' you entered.' : ' — opened it.'), !(res.filled && res.filled.length));
+      else toast('Lead added for ' + (shortOwner(res.owner) || 'no owner'));
+      if (S.leadsById[res.id]) openLead(res.id); else closeDrawer();
+    } catch (e) {
+      $('#nlerr').textContent = String(e.message || e).replace(/^Error:\s*/, '');
+      btn.disabled = false; btn.textContent = 'Add lead';
+    }
+  };
+}
+function bindDetails(l) {
+  const changed = {};
+  const btn = $('#saveDetails');
+  document.querySelectorAll('[data-f]').forEach(el => el.addEventListener('change', () => { changed[el.dataset.f] = el.value; btn.classList.remove('hidden'); }));
+  btn.onclick = async () => {
+    btn.disabled = true; $('#derr').textContent = '';
+    try {
+      await call('apiUpdateLead', l.id, changed);
+      toast('Lead details saved'); await load(false, true); if (S.drawerLead === l.id) openLead(l.id);
+    } catch (e) { $('#derr').textContent = String(e.message || e).replace(/^Error:\s*/, ''); btn.disabled = false; }
+  };
+}
+
+boot();
+</script>
+</body>
+</html>
