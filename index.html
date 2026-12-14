@@ -8,6 +8,8 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
 <script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+<script src="kpi_core.js"></script>
+<script src="kpi_ui.js"></script>
 <style>
 :root{
   --bg:#f5f3ec; --panel:#ffffff; --ink:#1d2a22; --muted:#66706a; --line:#e3e0d6; --soft:#eeebe2;
@@ -165,6 +167,27 @@ aside.drawer{position:fixed;top:0;right:0;bottom:0;width:min(560px,100vw);backgr
   .two{grid-template-columns:1fr}
   .kv{grid-template-columns:110px 1fr}
 }
+/* KPI dashboard */
+.kpi-dash .kh{font-size:15px;margin:18px 0 8px}
+.segtabs{display:inline-flex;border:1px solid var(--line);border-radius:10px;overflow:hidden;background:var(--panel)}
+.segtabs button{border:0;background:transparent;padding:8px 14px;cursor:pointer;font:inherit;color:var(--muted)}
+.segtabs button.on{background:var(--brand);color:var(--brand-ink)}
+.needles{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(230px,100%),1fr));gap:10px}
+.needles.inc{grid-template-columns:repeat(3,1fr)} .needles.inc .kn .v{font-size:26px} @media(max-width:700px){.needles.inc{grid-template-columns:1fr 1fr}}
+.kn{background:var(--panel);border:1px solid var(--line);border-radius:var(--r);padding:14px}
+.kn.bad{background:var(--bad);border-color:color-mix(in srgb,var(--bad-ink) 30%,transparent)} .kn.good{background:var(--good)} .kn.warn{background:var(--warn)}
+.kn .l{font-size:12.5px;color:var(--muted)} .kn .v{font-size:30px;font-weight:700;margin:4px 0;font-family:var(--f-num)} .kn .s{font-size:12.5px;color:var(--muted)}
+.ktbl td,.ktbl th{white-space:nowrap}
+.kbar{height:8px;background:var(--soft);border-radius:6px;overflow:hidden;min-width:90px}
+.kbar i{display:block;height:100%;border-radius:6px} .kbar i.good{background:var(--good-ink)} .kbar i.warn{background:#d9a03a} .kbar i.bad{background:var(--bad-ink)}
+.badge.k-good{background:var(--good);color:var(--good-ink)} .badge.k-warn{background:var(--warn);color:var(--warn-ink)} .badge.k-bad{background:var(--bad);color:var(--bad-ink)}
+.kfoot{font-size:12px;color:var(--muted);margin:8px 12px 10px}
+.kgrid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:18px}
+@media (max-width:900px){.kgrid{grid-template-columns:minmax(0,1fr)}}
+.kfun{padding:12px}
+.kfr{display:grid;grid-template-columns:minmax(120px,200px) minmax(0,1fr) 48px;gap:10px;align-items:center;padding:5px 0;font-size:13.5px}
+.kfr .kbar{height:18px} .kfr b{text-align:right;font-family:var(--f-num)}
+.kpi-dash .kn .v{font-variant-numeric:tabular-nums}
 </style>
 </head>
 <body>
@@ -193,6 +216,7 @@ aside.drawer{position:fixed;top:0;right:0;bottom:0;width:min(560px,100vw);backgr
 <script>
 /* ============ plumbing ============ */
 const $ = (s, el) => (el || document).querySelector(s);
+const D = {};   // sheet tabs the KPI dashboard reads (filled on each load)
 const esc = (v) => String(v == null ? '' : v).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 // This page is hosted on GitHub Pages and talks to the Apps Script web app in the background.
 // The personal code from the link (…?k=CODE) goes with every call; the script works out who you are from it.
@@ -344,6 +368,11 @@ async function load(manual, quiet) {
     const key = S.view === 'dash' ? S.dashDate : '';
     S.data = await call('apiData', key);
     S.leadsById = {}; S.data.leads.forEach(l => S.leadsById[l.id] = l);
+    // KPI dashboard inputs (kpi_ui.js): activities, the KPI Targets and Ad Spend tabs, and each lead's state.
+    const K = S.data.kpi || {};
+    S.data.acts = K.acts || [];
+    D.targets = K.targets || null; D.ad = K.ad || null;
+    S.extra = {}; S.data.leads.forEach(l => S.extra[l.id] = { state: l.state || '', brought: l.brought || '' });
     $('#stamp').textContent = 'Updated ' + S.data.refreshedAt;
     // The queue is always "today"; a past dashboard date keeps the last known queue.
     if (S.data.reportKey === S.data.today) S.todayQueue = S.data.queue;
@@ -545,27 +574,75 @@ function fmtVal(v, f, delta) {
 }
 // ASMs: how many leads each owns, split by current status. Click a name to open their leads.
 function asmStatusHtml(stateOf) {
-  const asms = S.boot.asms || [];
-  if (!asms.length) return '';
+  const realAsms = S.boot.asms || [];
+  if (!realAsms.length) return '';
+  // Roji Reddy (Karnataka) is shown alongside the ASMs; she is not an ASM, so hand-off columns show "–" for her.
+  const EXTRA_ROWS = [{ email: 'rojireddy@bharatmandi.com', label: 'Roji Reddy (KA)', notAsm: true }];
+  const asms = realAsms.concat(EXTRA_ROWS.filter(x => !realAsms.some(a => a.email === x.email)));
   const order = S.boot.lists.LEAD_STATUS;
   const owned = {}; asms.forEach(a => owned[a.email] = S.data.leads.filter(l => l.owner === a.email));
   // These stages always show (even at 0); any other status an ASM's lead is in is added after them.
-  const ALWAYS = ['ASSIGNED TO ASM', 'DEMO SCHEDULED', 'DEMO COMPLETED', 'QUOTE SHARED', 'PAYMENT COMPLETED', 'CLOSED - WON - ACTIVATED', 'CLOSED - LOST'];
-  const used = order.filter(s => ALWAYS.indexOf(s) !== -1 || asms.some(a => owned[a.email].some(l => l.status === s)));
-  const extra = Array.from(new Set(asms.flatMap(a => owned[a.email].map(l => l.status)).filter(s => order.indexOf(s) === -1)));
-  const cols = used.concat(extra);
-  const head = ['ASM', 'Leads owned', 'Not contacted yet', 'Overdue (2 days)'].concat(cols.map(s => s.charAt(0) + s.slice(1).toLowerCase()));
+  const ALWAYS = ['DEMO SCHEDULED', 'DEMO COMPLETED', 'QUOTE SHARED', 'PAYMENT COMPLETED', 'CLOSED - WON - ACTIVATED', 'CLOSED - LOST'];
+  // Extra status columns only for statuses the real ASMs' leads are in (Roji's many telecaller stages would swamp the table).
+  const used = order.filter(s => ALWAYS.indexOf(s) !== -1 || realAsms.some(a => owned[a.email].some(l => l.status === s)));
+  const extra = Array.from(new Set(realAsms.flatMap(a => owned[a.email].map(l => l.status)).filter(s => order.indexOf(s) === -1)));
+  // Every lead here is with an ASM; the first stage is already shown as "Not contacted yet".
+  const cols = used.concat(extra).filter(s => s !== 'ASSIGNED TO ASM');
+  // Leads the ASM found themselves: the "brought_by" column names them (email or name), whoever owns the lead now.
+  const broughtBy = a => { const first = String(a.label || '').split(/[\s(]/)[0].toLowerCase();
+    return S.data.leads.filter(l => { const b = String(l.brought || ((S.extra || {})[l.id] || {}).brought || '').toLowerCase().trim();
+      return b && (b === a.email || b.split('@')[0] === a.email.split('@')[0] || (first && b === first)); }).length; };
+  const head = ['ASM', 'Leads owned', 'Brought in by ASM', 'Not contacted yet', 'Overdue (2 days)'].concat(cols.map(s => s.charAt(0) + s.slice(1).toLowerCase()));
   const tot = new Array(head.length - 1).fill(0);
   const rows = asms.map(a => {
     const L = owned[a.email], st = L.map(stateOf).filter(Boolean);
-    const vals = [L.length, st.filter(x => !x.contacted).length, st.filter(x => x.overdue).length].concat(cols.map(s => L.filter(l => l.status === s).length));
-    vals.forEach((v, i) => tot[i] += v);
+    const vals = [L.length, a.notAsm ? null : broughtBy(a), a.notAsm ? null : st.filter(x => !x.contacted).length, a.notAsm ? null : st.filter(x => x.overdue).length].concat(cols.map(s => L.filter(l => l.status === s).length));
+    vals.forEach((v, i) => tot[i] += v || 0);
     return '<tr class="click" data-asm="' + esc(a.email) + '" title="Open ' + esc(a.label) + '’s leads"><td><b>' + esc(a.label) + '</b></td>' +
-      vals.map((v, i) => '<td class="num"' + (i === 2 && v > 0 ? ' style="color:var(--bad-ink);font-weight:700"' : '') + '>' + v + '</td>').join('') + '</tr>';
+      vals.map((v, i) => '<td class="num"' + (i === 3 && v > 0 ? ' style="color:var(--bad-ink);font-weight:700"' : '') + '>' + (v == null ? '–' : v) + '</td>').join('') + '</tr>';
   }).join('');
-  return '<div class="block"><h3>ASMs — leads owned and where they stand</h3><div class="note">Current status of every lead each ASM owns. Click a name to see their leads.</div>' +
+  return '<div class="block"><h3>ASMs and Roji — leads owned and where they stand</h3><div class="note">Current status of every lead each ASM owns. "Brought in by ASM" counts leads the ASM found themselves (the brought_by column). Click a name to see their leads.</div>' +
     '<div class="tablewrap"><table><thead><tr>' + head.map((h, i) => '<th' + (i ? ' class="num"' : '') + '>' + esc(h) + '</th>').join('') + '</tr></thead><tbody>' + rows +
     '<tr class="total"><td>Total</td>' + tot.map(v => '<td class="num">' + v + '</td>').join('') + '</tr></tbody></table></div></div>';
+}
+// This week's demos, payments and own leads per ASM (and Roji) against the targets in KPI Targets!K:P.
+function asmTargetsHtml() {
+  const people = (S.boot.asms || []).concat([{ email: 'rojireddy@bharatmandi.com', label: 'Roji Reddy (KA)' }]);
+  const today = S.data.today, dow = new Date(today + 'T00:00:00Z').getUTCDay(), weekStart = kpiAddDays(today, dow === 0 ? -6 : 1 - dow);
+  const key = p => [String(p.label || '').split(/[\s(]/)[0].toLowerCase(), p.email.split('@')[0]];
+  const matches = (p, name) => { const n = String(name || '').trim().toLowerCase(); if (!n) return false; const [f, loc] = key(p);
+    return n === p.email || n === f || n === loc || loc.indexOf(n) === 0 || n.split(/\s+/)[0] === f; };
+  // Targets: latest row per person on or before this week; blank cells keep earlier values.
+  const COLS = ['demosScheduled', 'demosDone', 'paid', 'brought'];
+  const rows = ((typeof D !== 'undefined' && D.targets) || []).slice(1).map(r => [String(r[10] || '').trim().slice(0, 10), r[11], r.slice(12, 16)])
+    .filter(([d, n]) => /^\d{4}-\d{2}-\d{2}$/.test(d) && d <= weekStart && String(n || '').trim()).sort((a, b) => a[0] < b[0] ? -1 : 1);
+  const T = {}; people.forEach(p => { T[p.email] = {}; rows.forEach(([d, n, v]) => { if (!matches(p, n)) return;
+    COLS.forEach((c, i) => { const x = String(v[i] == null ? '' : v[i]).replace(/[^\d.]/g, ''); if (x !== '') T[p.email][c] = Number(x); }); }); });
+  // Actuals: first-time moves this week on leads each person owns now.
+  const owner = {}; S.data.leads.forEach(l => owner[l.id] = l.owner);
+  const byLead = {}; (S.data.acts || []).forEach(a => (byLead[a.lead] = byLead[a.lead] || []).push(a));
+  const A = {}; people.forEach(p => A[p.email] = { demosScheduled: 0, demosDone: 0, paid: 0, brought: 0 });
+  Object.keys(byLead).forEach(id => {
+    const who = owner[id]; if (!A[who]) return;
+    let reached = 0; const hit = {};
+    byLead[id].slice().sort((a, b) => a.date < b.date ? -1 : a.date > b.date ? 1 : (a.row || 0) - (b.row || 0)).forEach(a => {
+      const s1 = KPI_STAGE[a.status] || 0;
+      if (s1 > reached) { if (a.date >= weekStart && a.date <= today) { if (reached < 3 && s1 >= 3) hit.ds = 1; if (reached < 4 && s1 >= 4) hit.dd = 1; if (reached < 6 && s1 >= 6) hit.pd = Number(a.devices) > 0 ? Number(a.devices) : 1; } reached = s1; }
+    });
+    A[who].demosScheduled += hit.ds || 0; A[who].demosDone += hit.dd || 0; A[who].paid += hit.pd || 0;
+  });
+  S.data.leads.forEach(l => { const b = String(((S.extra || {})[l.id] || {}).brought || ''); if (!b || !(l.created >= weekStart && l.created <= today)) return;
+    people.forEach(p => { if (matches(p, b)) A[p.email].brought++; }); });
+  const anyT = people.some(p => Object.keys(T[p.email]).length);
+  const cell = (a, t) => { if (t == null) return '<td class="num">' + a + ' <span class="sub">/ –</span></td>';
+    const r = t ? a / t : 1, tone = r >= 1 ? 'good' : r >= 0.7 ? 'warn' : 'bad';
+    return '<td class="num"><b>' + a + '</b> <span class="sub">/ ' + t + '</span> <span class="badge k-' + tone + '">' + Math.round(r * 100) + '%</span></td>'; };
+  return '<div class="block" style="margin-top:16px"><h3>ASMs and Roji — this week against target</h3><div class="note">Week of ' + esc(fmtDate(weekStart, true)) +
+    '. Actual / weekly target. Demos and payments are first-time moves this week on leads each person owns; "Leads brought in" counts new leads they found themselves. ' +
+    (anyT ? 'Targets come from the KPI Targets tab (columns K to P).' : 'No targets set yet: fill them in the KPI Targets tab, columns K to P.') + '</div>' +
+    '<div class="tablewrap"><table><thead><tr><th>Person</th><th class="num">Demos scheduled</th><th class="num">Demos done</th><th class="num">Paid devices</th><th class="num">Leads brought in</th></tr></thead><tbody>' +
+    people.map(p => '<tr><td><b>' + esc(p.label) + '</b></td>' + COLS.map(c => cell(A[p.email][c], T[p.email][c])).join('') + '</tr>').join('') +
+    '</tbody></table></div></div>';
 }
 function bindAsmStatus() {
   document.querySelectorAll('tr[data-asm]').forEach(tr => tr.onclick = () => {
@@ -601,26 +678,11 @@ function renderAsmDash(a) {
 function renderDash() {
   const d = S.data;
   if (d.asmDash) return renderAsmDash(d.asmDash);
-  let html = '<div class="dhead"><div><h2>Dashboard — ' + esc(fmtDate(d.reportKey, true)) + '</h2><div class="sub">Priority segment: ' +
-    esc(S.boot.priorityLabel) + ' · ' + d.headline.allLeads + ' leads in total</div></div>' +
-    '<div>Report date <input type="date" id="ddate" max="' + d.today + '" value="' + d.reportKey + '"> ' +
-    (d.reportKey !== d.today ? '<button class="btn" id="dtoday">Today</button>' : '') + '</div></div>';
-  html += '<div class="kpis">' + d.cards.map(c => '<div class="kpi ' + (c.tone || '') + '"><div class="l">' + esc(c.label) +
-    '</div><div class="v">' + fmtVal(c.value, c.fmt) + '</div><div class="s">' + esc(c.sub) + '</div></div>').join('') + '</div>';
-  html += asmStatusHtml(asmSt);
-
-  const trend = d.blocks.find(b => b.chart);
-  html += '<div class="grid2"><div>' + blockHtml(d.blocks[1]) + '</div><div>' +
-    '<div class="block"><h3>Last 14 days</h3><div class="note">New leads, calls and priority leads reached each day.</div>' +
-    '<div class="chartbox"><canvas id="trend"></canvas></div></div></div></div>';
-  d.blocks.forEach((b, i) => { if (i === 1 || b.chart) return; html += blockHtml(b); });
-  if (trend) html += blockHtml(trend);
-  $('#main').innerHTML = html;
-
+  // KPI dashboard (kpi_core.js + kpi_ui.js), then the ASM tables.
+  KPI_UI.state = KPI_UI.state || kpiStore('state') || '';
+  $('#main').innerHTML = kpiDashHtml() + '<div style="margin-top:22px">' + asmStatusHtml(asmSt) + asmTargetsHtml() + '</div>';
+  kpiBind(renderDash);
   bindAsmStatus();
-  $('#ddate').onchange = e => { S.dashDate = e.target.value; load(); };
-  const t = $('#dtoday'); if (t) t.onclick = () => { S.dashDate = ''; load(); };
-  if (trend && window.Chart) drawTrend(trend);
 }
 function blockHtml(b) {
   const delta = !!b.rowFormats;
@@ -689,9 +751,17 @@ function renderDrawer(l, d) {
     '<div><label>Outcome</label><div class="seg out" data-name="outcome">' + L.OUTCOME.map(o => '<button type="button" data-v="' + esc(o) + '">' + esc(o.replace('CALLED AND ', '')) + '</button>').join('') + '</div></div>' +
     '<div><label>Lead status after this contact</label><select name="status">' + L.LEAD_STATUS.filter(x => x !== 'ASSIGNED TO ASM' || d.status === x).map(s => '<option' + (s === d.status ? ' selected' : '') + '>' + esc(s) + '</option>').join('') + '</select></div>' +
     '<div id="salebox" class="pitch hidden"><div class="sub" id="salehint" style="margin-bottom:6px"></div>' +
-    '<div class="two"><div><label id="devLabel">Devices sold</label><input name="devices" inputmode="numeric" placeholder="e.g. 2" value="' + esc(d.lastSale ? d.lastSale.devices : '') + '"></div>' +
+    // Purchase or rental (rental = refundable deposit + prepaid test packages)
+    '<div id="dealrow" class="hidden" style="margin-bottom:8px"><label>Deal type</label><div class="seg" data-name="dealType">' +
+    ['Purchase', 'Rental'].map(t => '<button type="button" data-v="' + t + '"' + ((d.lastSale && d.lastSale.dealType === 'Rental' ? 'Rental' : 'Purchase') === t ? ' class="on"' : '') + '>' + t + '</button>').join('') + '</div></div>' +
+    '<div class="two hidden" id="rentrow"><div><label>Devices rented</label><input name="rdevices" inputmode="numeric" value="1"></div>' +
+    '<div><label>Deposit collected (Rs., refundable)</label><input name="deposit" inputmode="numeric" value="25000"></div></div>' +
+    '<div class="two" id="buyrow"><div><label id="devLabel">Devices sold</label><input name="devices" inputmode="numeric" placeholder="e.g. 2" value="' + esc(d.lastSale ? d.lastSale.devices : '') + '"></div>' +
     '<div><label>Price per device (Rs.)</label><input name="unitPrice" inputmode="numeric" placeholder="e.g. 90500" value="' + esc(d.lastSale ? d.lastSale.unitPrice : '') + '"></div></div>' +
     '<div class="sub" id="saleTotal" style="margin-top:6px"></div></div>' +
+    '<div id="pkgbox" class="pitch hidden" data-rental="' + (d.rental ? '1' : '') + '"><div class="sub" style="margin-bottom:6px" id="pkghint"></div>' +
+    '<div class="two"><div><label>Test package</label><select name="pkgTests"><option value="">None this time</option><option value="50">50 tests</option><option value="100">100 tests</option></select></div>' +
+    '<div><label>Amount collected (Rs.)</label><input name="pkgAmount" inputmode="numeric" placeholder="e.g. 5000"></div></div></div>' +
     '<div id="pitchbox" class="pitch hidden"><div class="sub" style="margin-bottom:6px">Pitch (needed for a connected call). If you didn\'t discuss an offer, choose "No offer discussed".</div>' +
     '<div class="two"><div><label>Offer pitched</label><select name="offer"><option value="">Choose…</option>' + L.OFFER.map(o => '<option>' + esc(o) + '</option>').join('') + '</select></div>' +
     '<div><label>Lead reaction</label><select name="reaction"><option value="">Choose…</option>' + L.REACTION.map(o => '<option>' + esc(o) + '</option>').join('') + '</select></div></div>' +
@@ -725,6 +795,8 @@ function renderDrawer(l, d) {
       (a.callDuration ? '<div class="sub">Exotel call · recording on its way</div>' : '')) +
     (a.devices !== '' && a.devices != null && a.unitPrice !== '' && a.unitPrice != null ? '<div class="sub"><b>' + (a.status === 'QUOTE SHARED' ? 'Quoted' : 'Sold') + ': ' + esc(a.devices) + ' device' + (a.devices == 1 ? '' : 's') +
       ' × Rs. ' + esc(Number(a.unitPrice).toLocaleString('en-IN')) + ' = Rs. ' + esc((a.devices * a.unitPrice).toLocaleString('en-IN')) + '</b></div>' : '') +
+    (a.dealType === 'Rental' ? '<div class="sub"><b>Rental: ' + esc(a.devices || 1) + ' device' + (a.devices == 1 || !a.devices ? '' : 's') + (a.deposit !== '' && a.deposit != null ? ' · deposit Rs. ' + esc(Number(a.deposit).toLocaleString('en-IN')) + ' (refundable)' : '') + '</b></div>' : '') +
+    (a.pkgTests ? '<div class="sub"><b>Test package: ' + esc(a.pkgTests) + ' tests · Rs. ' + esc(Number(a.pkgAmount || 0).toLocaleString('en-IN')) + '</b></div>' : '') +
     (a.nextStep ? '<div class="sub">Next: ' + esc(a.nextStep) + '</div>' : '') +
     (a.followup ? '<div class="sub">Follow-up: ' + esc(fmtDate(a.followup, true)) + '</div>' : '') + '</div>').join('') + '</div>' : '<div class="sub">No activity logged yet.</div>') + '</div>';
 
@@ -736,12 +808,14 @@ function renderDrawer(l, d) {
 }
 function bindForm(l) {
   const f = $('#logform');
-  const val = { channel: S.boot.lists.CHANNEL[0], outcome: '' };
+  const dt0 = f.querySelector('[data-name=dealType] .on');
+  const val = { channel: S.boot.lists.CHANNEL[0], outcome: '', dealType: dt0 ? dt0.dataset.v : 'Purchase' };
   f.querySelectorAll('.seg').forEach(seg => seg.querySelectorAll('button').forEach(b => b.onclick = () => {
     seg.querySelectorAll('button').forEach(x => x.classList.remove('on')); b.classList.add('on');
     val[seg.dataset.name] = b.dataset.v; S.dirty = true;
     if (seg.dataset.name === 'outcome') b.classList.toggle('bad', /REJECTED|WRONG/.test(b.dataset.v));
     if (seg.dataset.name === 'outcome') $('#pitchbox').classList.toggle('hidden', b.dataset.v !== 'CALLED AND CONNECTED');
+    if (seg.dataset.name === 'dealType') saleUpdate();
   }));
   f.querySelector('[name=offer]').addEventListener('change', () => {
     const none = f.querySelector('[name=offer]').value === 'No offer discussed';
@@ -755,11 +829,20 @@ function bindForm(l) {
   const saleUpdate = () => {
     const st = f.querySelector('[name=status]').value;
     const on = (L.SALE_STATUSES || []).indexOf(st) !== -1, quote = st === 'QUOTE SHARED';
+    const paid = (L.SALE_REQUIRED_STATUSES || []).indexOf(st) !== -1, rent = paid && val.dealType === 'Rental';
     $('#salebox').classList.toggle('hidden', !on);
+    $('#dealrow').classList.toggle('hidden', !paid);
+    $('#rentrow').classList.toggle('hidden', !rent);
+    $('#buyrow').classList.toggle('hidden', rent);
     $('#devLabel').textContent = quote ? 'Devices quoted' : 'Devices sold';
-    $('#salehint').textContent = quote ? 'Quote: how many devices, at what price per device (optional).' : 'Sale: how many devices were sold, and the price per device (needed).';
+    $('#salehint').textContent = quote ? 'Quote: how many devices, at what price per device (optional).' :
+      rent ? 'Rental: how many devices went out, and the refundable deposit collected.' : 'Sale: is it a purchase or a rental? For a purchase, the devices sold and price per device (needed).';
+    // Test package: with a new rental (its first package), or on any later contact with a rental customer (a recharge).
+    const already = $('#pkgbox').dataset.rental === '1';
+    $('#pkgbox').classList.toggle('hidden', !(rent || already));
+    $('#pkghint').textContent = rent ? 'First test package collected with the rental, if any.' : 'Rental customer: record a test package recharge collected on this contact, if any.';
     const n = Number(f.querySelector('[name=devices]').value), pr = Number(String(f.querySelector('[name=unitPrice]').value).replace(/[,\s]/g, ''));
-    $('#saleTotal').textContent = n > 0 && pr > 0 ? 'Total: ' + money(n * pr) : '';
+    $('#saleTotal').textContent = !rent && n > 0 && pr > 0 ? 'Total: ' + money(n * pr) : '';
   };
   f.querySelector('[name=status]').addEventListener('change', saleUpdate);
   ['devices', 'unitPrice'].forEach(n => f.querySelector('[name=' + n + ']').addEventListener('input', saleUpdate));
@@ -772,8 +855,12 @@ function bindForm(l) {
     const payload = { leadId: l.id, date: g('date'), channel: val.channel, outcome: val.outcome, status: g('status'),
       notes: g('notes'), nextStep: g('nextStep'), followup: g('followup'),
       offer: g('offer'), price: g('price'), discount: g('discount'), reaction: g('reaction'),
-      devices: $('#salebox').classList.contains('hidden') ? '' : g('devices'),
-      unitPrice: $('#salebox').classList.contains('hidden') ? '' : g('unitPrice'),
+      devices: $('#salebox').classList.contains('hidden') ? '' : ($('#rentrow').classList.contains('hidden') ? g('devices') : g('rdevices')),
+      unitPrice: $('#salebox').classList.contains('hidden') || !$('#rentrow').classList.contains('hidden') ? '' : g('unitPrice'),
+      dealType: $('#salebox').classList.contains('hidden') || $('#dealrow').classList.contains('hidden') ? '' : val.dealType,
+      deposit: $('#salebox').classList.contains('hidden') || $('#rentrow').classList.contains('hidden') ? '' : g('deposit'),
+      pkgTests: $('#pkgbox').classList.contains('hidden') ? '' : g('pkgTests'),
+      pkgAmount: $('#pkgbox').classList.contains('hidden') || !g('pkgTests') ? '' : g('pkgAmount'),
       callSid: EXO.lastSid[S.drawerLead] || '' };
     if (!payload.outcome) { $('#ferr').textContent = 'Choose an outcome.'; return; }
     const btn = $('#save'); btn.disabled = true; btn.textContent = 'Saving…'; $('#ferr').textContent = '';
@@ -804,6 +891,7 @@ function openNewLead() {
     '<div><label>District</label><input name="district"></div></div>' +
     '<div class="two"><div><label>Came from *</label><select name="source">' + opt('', 'Choose…') + (S.boot.manualSources || []).map(o => opt(o, o)).join('') + '</select></div>' +
     (S.boot.role === 'asm' ? '<input type="hidden" name="owner" value=""></div>' : '<div><label>Owner</label><select name="owner">' + opt('', me ? 'Me' : 'By state') + S.boot.owners.map(o => opt(o.email, o.label, false)).join('') + '</select></div></div>') +
+    (S.boot.role === 'asm' ? '' : '<div><label>Brought in by an ASM?</label><select name="broughtBy">' + opt('', 'No') + (S.boot.asms || []).map(a => opt(a.email, a.label)).join('') + '</select></div>') +
     '<div><label>Notes</label><textarea name="notes" placeholder="How they reached us, what they want"></textarea></div>' +
     '<div class="err" id="nlerr"></div><div><button class="btn primary" id="nlsave">Add lead</button></div></div></div></div>';
   $('#drawer').classList.remove('hidden'); $('#scrim').classList.remove('hidden');
@@ -813,7 +901,7 @@ function openNewLead() {
   $('#nlsave').onclick = async () => {
     const g = n => f.querySelector('[name=' + n + ']').value.trim();
     const payload = { name: g('name'), phone: g('phone'), orgName: g('orgName'), orgType: g('orgType'),
-      state: g('state') === 'Other' ? '' : g('state'), district: g('district'), source: g('source'), owner: g('owner'), notes: g('notes') };
+      state: g('state') === 'Other' ? '' : g('state'), district: g('district'), source: g('source'), owner: g('owner'), broughtBy: f.querySelector('[name=broughtBy]') ? g('broughtBy') : '', notes: g('notes') };
     const digits = payload.phone.replace(/\D/g, '');
     if (!payload.name) { $('#nlerr').textContent = 'Enter the name.'; return; }
     if (digits.length < 10) { $('#nlerr').textContent = 'Enter a valid 10-digit mobile number.'; return; }
