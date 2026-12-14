@@ -311,6 +311,8 @@ async function boot() {
   } catch (e) { return fatal(e); }
   const saved = store('owner');
   S.owner = saved !== null && saved !== undefined ? saved : (S.boot.meIsCaller ? S.boot.me : '');
+  const ASM_VIEW = S.boot.role === 'asm';   // ASMs only ever see their own leads (the server sends nothing else)
+  if (ASM_VIEW) S.owner = S.boot.me;
   const sel = $('#ownerSel');
   sel.innerHTML = '<option value="">Everyone</option><optgroup label="Telecallers">' +
     S.boot.owners.map(o => '<option value="' + esc(o.email) + '">' + esc(o.label) + (o.email === S.boot.me ? ' (me)' : '') + '</option>').join('') + '</optgroup>' +
@@ -318,6 +320,7 @@ async function boot() {
     '<option value="Unassigned">Unassigned</option>';
   sel.value = S.owner;
   sel.onchange = () => { S.owner = sel.value; store('owner', S.owner); render(); };
+  if (ASM_VIEW) sel.hidden = true;
   $('#refreshBtn').onclick = () => load(true);
   $('#newLeadBtn').onclick = openNewLead;
   document.querySelectorAll('#tabs button').forEach(b => b.onclick = () => setView(b.dataset.view));
@@ -355,7 +358,7 @@ async function load(manual, quiet) {
 function setView(v, noRender) {
   S.view = v; store('view', v);
   document.querySelectorAll('#tabs button').forEach(b => b.classList.toggle('on', b.dataset.view === v));
-  $('#ownerSel').style.visibility = v === 'dash' ? 'hidden' : 'visible';
+  $('#ownerSel').style.visibility = v === 'dash' || (S.boot && S.boot.role === 'asm') ? 'hidden' : 'visible';
   if (!noRender && S.data) {
     if (v !== 'dash' && S.data.reportKey !== S.data.today) { S.dashDate = ''; load(); return; }
     render();
@@ -570,8 +573,34 @@ function bindAsmStatus() {
   });
 }
 
+// ASM's own dashboard: their week against target, their workload, their leads by stage.
+function renderAsmDash(a) {
+  const me = shortOwner(S.boot.me), T = a.targets || {};
+  const tgt = (label, got, t) => { const has = t != null && t !== '';
+    const pct = has && t > 0 ? Math.round(got / t * 100) : null, tone = !has ? '' : got >= t ? 'good' : got >= 0.7 * t ? 'warn' : 'bad';
+    return '<div class="kpi ' + tone + '"><div class="l">' + esc(label) + '</div><div class="v">' + got + (has ? ' <span style="font-size:15px;color:var(--muted);font-weight:500">/ ' + t + '</span>' : '') +
+      '</div><div class="s">' + (has ? pct + '% of this week\'s target' : 'No target set this week') + '</div></div>'; };
+  const card = (label, v, sub, tone) => '<div class="kpi ' + (tone || '') + '"><div class="l">' + esc(label) + '</div><div class="v">' + v + '</div><div class="s">' + esc(sub) + '</div></div>';
+  let h = '<div class="dhead"><div><h2>My dashboard — ' + esc(me) + '</h2><div class="sub">Week of ' + esc(fmtDate(a.weekStart, true)) + ' · today ' + esc(fmtDate(S.data.today, true)) + '</div></div></div>';
+  h += '<h3 class="kh" style="margin:6px 0 8px">This week against target</h3><div class="kpis">' +
+    tgt('Demos scheduled', a.actual.demosScheduled, T.demosScheduled) + tgt('Demos done', a.actual.demosDone, T.demosDone) + tgt('Paid devices', a.actual.paid, T.paid) + '</div>';
+  h += '<h3 class="kh" style="margin:6px 0 8px">My work</h3><div class="kpis">' +
+    card('Leads I own', a.leadsOwned, 'Handed to me or added by me') +
+    card('Not contacted yet', a.notContacted, 'New hand-offs waiting for a first call or visit', a.notContacted ? 'warn' : 'good') +
+    card('Overdue hand-offs', a.overdue, 'Past the 2-day contact limit', a.overdue ? 'bad' : 'good') +
+    card('Follow-ups due', a.followupsDue, 'Due today or earlier', a.followupsDue ? 'warn' : '') +
+    card('Logged today', a.loggedToday, 'Calls, visits and messages') +
+    card('Logged this week', a.loggedWeek, a.visitsWeek + ' in-person visit' + (a.visitsWeek === 1 ? '' : 's')) + '</div>';
+  h += '<div class="block"><h3>My leads by stage</h3><div class="tablewrap"><table><thead><tr><th>Stage</th><th class="num">Leads</th></tr></thead><tbody>' +
+    (a.byStatus.length ? a.byStatus.map(r => '<tr class="click" data-st="' + esc(r[0]) + '"><td>' + esc(r[0]) + '</td><td class="num">' + r[1] + '</td></tr>').join('') : '<tr><td colspan="2" class="sub">No leads yet</td></tr>') +
+    '</tbody></table></div><div class="note">Tap a stage to see those leads.</div></div>';
+  $('#main').innerHTML = h;
+  document.querySelectorAll('tr[data-st]').forEach(tr => tr.onclick = () => { S.lf.status = tr.dataset.st; setView('leads'); });
+}
+
 function renderDash() {
   const d = S.data;
+  if (d.asmDash) return renderAsmDash(d.asmDash);
   let html = '<div class="dhead"><div><h2>Dashboard — ' + esc(fmtDate(d.reportKey, true)) + '</h2><div class="sub">Priority segment: ' +
     esc(S.boot.priorityLabel) + ' · ' + d.headline.allLeads + ' leads in total</div></div>' +
     '<div>Report date <input type="date" id="ddate" max="' + d.today + '" value="' + d.reportKey + '"> ' +
@@ -774,7 +803,7 @@ function openNewLead() {
     '<div class="two"><div><label>State</label><select name="state">' + opt('', '—') + ['Tamil Nadu', 'Karnataka', 'Andhra Pradesh', 'Telangana', 'Kerala', 'Maharashtra'].map(o => opt(o, o)).join('') + opt('Other', 'Other') + '</select></div>' +
     '<div><label>District</label><input name="district"></div></div>' +
     '<div class="two"><div><label>Came from *</label><select name="source">' + opt('', 'Choose…') + (S.boot.manualSources || []).map(o => opt(o, o)).join('') + '</select></div>' +
-    '<div><label>Owner</label><select name="owner">' + opt('', me ? 'Me' : 'By state') + S.boot.owners.map(o => opt(o.email, o.label, false)).join('') + '</select></div></div>' +
+    (S.boot.role === 'asm' ? '<input type="hidden" name="owner" value=""></div>' : '<div><label>Owner</label><select name="owner">' + opt('', me ? 'Me' : 'By state') + S.boot.owners.map(o => opt(o.email, o.label, false)).join('') + '</select></div></div>') +
     '<div><label>Notes</label><textarea name="notes" placeholder="How they reached us, what they want"></textarea></div>' +
     '<div class="err" id="nlerr"></div><div><button class="btn primary" id="nlsave">Add lead</button></div></div></div></div>';
   $('#drawer').classList.remove('hidden'); $('#scrim').classList.remove('hidden');
